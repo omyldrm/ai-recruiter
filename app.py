@@ -2,6 +2,7 @@
 
 Stroom:  microfoon -> Whisper (spraak naar tekst) -> taalmodel -> stem van de browser
 """
+import base64
 import json
 import os
 
@@ -11,9 +12,27 @@ from flask import Flask, jsonify, render_template, request
 
 load_dotenv()
 
-API_URL = os.getenv("GROQ_URL", "https://api.groq.com/openai/v1")
-CHAT_MODEL = os.getenv("CHAT_MODEL", "openai/gpt-oss-120b")
-SPEECH_MODEL = os.getenv("SPEECH_MODEL", "whisper-large-v3-turbo")
+# De AI-diensten. Kies er een met PROVIDER in .env en herstart de app.
+PROVIDERS = {
+    "groq": {
+        "key": "GROQ_API_KEY",
+        "url": os.getenv("GROQ_URL", "https://api.groq.com/openai/v1"),
+        "chat_model": os.getenv("CHAT_MODEL", "openai/gpt-oss-120b"),
+        "speech_model": os.getenv("SPEECH_MODEL", "whisper-large-v3-turbo"),
+        "max_tokens": 1500,
+    },
+    "gemini": {
+        "key": "GEMINI_API_KEY",
+        "url": os.getenv("GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta"),
+        "chat_model": os.getenv("GEMINI_CHAT_MODEL", "gemini-helium"),
+        "speech_model": os.getenv("GEMINI_SPEECH_MODEL", "gemini-transcribe-1"),
+        "max_tokens": 4000,  # hoger, want bij Gemini telt het denkwerk mee
+    },
+}
+PROVIDER = os.getenv("PROVIDER", "groq").strip().lower()
+if PROVIDER not in PROVIDERS:
+    raise SystemExit(f"Onbekende PROVIDER '{PROVIDER}' in .env. Kies uit: {', '.join(PROVIDERS)}.")
+AI = PROVIDERS[PROVIDER]
 MAX_QUESTIONS = 5
 
 app = Flask(__name__)
@@ -95,31 +114,41 @@ def show_error(error):
     return jsonify(error=str(error)), 502
 
 
-def groq(path, **kwargs):
-    """Stuur een verzoek naar Groq en vertaal fouten naar duidelijke taal."""
-    key = os.getenv("GROQ_API_KEY", "")
+def call_api(path, **kwargs):
+    """Stuur een verzoek naar de gekozen AI-dienst en vertaal fouten naar duidelijke taal."""
+    key = os.getenv(AI["key"], "")
     if not key or key.startswith("plak_hier"):
-        raise ApiError("Geen API-key gevonden. Zet GROQ_API_KEY in het bestand .env en herstart.")
+        raise ApiError(f"Geen API-key gevonden. Zet {AI['key']} in het bestand .env en herstart.")
+    # Gemini leest de key uit x-goog-api-key, behalve op het adres dat OpenAI nabootst.
+    if path.startswith("interactions"):
+        headers = {"x-goog-api-key": key}
+    else:
+        headers = {"Authorization": f"Bearer {key}"}
     try:
-        response = requests.post(f"{API_URL}/{path}", timeout=60,
-                                 headers={"Authorization": f"Bearer {key}"}, **kwargs)
+        response = requests.post(f"{AI['url']}/{path}", timeout=60, headers=headers, **kwargs)
     except requests.RequestException:
         raise ApiError("Geen verbinding met de AI-dienst. Controleer je internet.")
-    if response.status_code == 401:
+    # Gemini geeft bij een foute key code 400 in plaats van 401.
+    if response.status_code == 401 or "valid API key" in response.text:
         raise ApiError("De API-key klopt niet. Controleer het bestand .env.")
     if response.status_code == 429:
         raise ApiError("Limiet van de API bereikt. Wacht een minuut en probeer opnieuw.")
+    if response.status_code == 503:
+        raise ApiError("De AI-dienst is overbelast. Wacht even en probeer opnieuw.")
     if not response.ok:
-        print("Groq-fout:", response.status_code, response.text)
+        print(f"Fout van {PROVIDER}:", response.status_code, response.text)
         raise ApiError(f"De AI-dienst gaf fout {response.status_code}. Zie de terminal.")
     return response.json()
 
 
 def ask_model(messages, **options):
-    body = {"model": CHAT_MODEL, "messages": messages, "max_completion_tokens": 1500, **options}
-    if "gpt-oss" in CHAT_MODEL:
+    body = {"model": AI["chat_model"], "messages": messages,
+            "max_completion_tokens": AI["max_tokens"], **options}
+    if PROVIDER == "gemini" or "gpt-oss" in AI["chat_model"]:
         body["reasoning_effort"] = "low"  # sneller antwoord
-    answer = groq("chat/completions", json=body)["choices"][0]["message"]["content"]
+    # Gemini begrijpt dezelfde verzoeken als Groq, maar op een ander adres.
+    path = "openai/chat/completions" if PROVIDER == "gemini" else "chat/completions"
+    answer = call_api(path, json=body)["choices"][0]["message"].get("content")
     if not answer:
         raise ApiError("De AI gaf een leeg antwoord. Probeer opnieuw.")
     return answer.strip()
@@ -141,13 +170,32 @@ def index():
     return render_template("index.html", personas=public, max_questions=MAX_QUESTIONS)
 
 
+def transcribe_groq(audio):
+    result = call_api("audio/transcriptions",
+                      files={"file": (audio.filename, audio.stream, audio.mimetype)},
+                      data={"model": AI["speech_model"], "language": "nl", "temperature": "0"})
+    return result["text"]
+
+
+def transcribe_gemini(audio):
+    """Gemini wil de opname als base64-tekst in JSON in plaats van als bestand."""
+    result = call_api("interactions", json={
+        "model": AI["speech_model"],
+        "store": False,  # Google hoeft de opname niet te bewaren om ze later op te vragen
+        "input": [{"type": "audio", "mime_type": audio.mimetype,
+                   "data": base64.b64encode(audio.read()).decode()}],
+        "generation_config": {"transcription_config": {"language_codes": ["nl-NL"]}},
+    })
+    return "".join(part.get("text", "")
+                   for step in result.get("steps", []) if step.get("type") == "model_output"
+                   for part in step.get("content", []))
+
+
 @app.post("/api/transcribe")
 def transcribe():
     audio = request.files["audio"]
-    result = groq("audio/transcriptions",
-                  files={"file": (audio.filename, audio.stream, audio.mimetype)},
-                  data={"model": SPEECH_MODEL, "language": "nl", "temperature": "0"})
-    return jsonify(text=result["text"].strip())
+    text = transcribe_gemini(audio) if PROVIDER == "gemini" else transcribe_groq(audio)
+    return jsonify(text=text.strip())
 
 
 @app.post("/api/chat")
@@ -195,4 +243,5 @@ def feedback():
 
 
 if __name__ == "__main__":
+    print("AI-dienst:", PROVIDER)
     app.run(port=5000)
