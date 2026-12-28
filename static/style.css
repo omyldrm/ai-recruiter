@@ -1,0 +1,56 @@
+/* ---------- Basis ---------- */
+/* --c is de kleur van de gekozen persoonlijkheid (gezet in index.html). */
+:root { --c: #e5484d; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; background: #15171c; color: #f2f2f0; font: 17px/1.5 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 40px 20px; }
+h1 { font-size: 38px; line-height: 1.15; margin: 0 0 8px; }
+p { margin: 0 0 16px; }
+.muted { color: #a9adb8; }
+
+/* ---------- Startscherm ---------- */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 24px 0; }
+.card { display: flex; flex-direction: column; align-items: flex-start; background: #20232b; border: 2px solid #343844; border-radius: 14px; padding: 18px; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.card[aria-pressed=true] { border-color: var(--c); }
+.card svg { width: 72px; display: block; margin-bottom: 10px; }
+.card b { display: block; }
+.card span { color: #a9adb8; font-size: 15px; }
+
+/* ---------- Velden en knoppen ---------- */
+input { width: 100%; padding: 12px 14px; font: inherit; color: inherit; background: #20232b; border: 1px solid #4a4f5e; border-radius: 10px; }
+label { display: block; margin-bottom: 6px; }
+.btn { padding: 13px 24px; font: inherit; font-weight: 600; color: #15171c; background: #f2f2f0; border: 0; border-radius: 10px; cursor: pointer; }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.ghost { color: inherit; background: transparent; border: 1px solid #4a4f5e; }
+.btn.rec { background: #ff6b6b; }
+:focus-visible { outline: 3px solid #7cb7ff; outline-offset: 2px; }
+
+/* ---------- Gesprek ---------- */
+#talk { text-align: center; }
+.steps { display: flex; gap: 6px; max-width: 320px; margin: 0 auto 20px; }
+.steps i { flex: 1; height: 6px; background: #343844; border-radius: 3px; }
+.steps i.on { background: var(--c); }
+#face svg { width: 210px; }
+.speaking .mouth { animation: talk .26s infinite alternate; transform-origin: 60px 82px; }
+@keyframes talk { from { transform: scaleY(.3); } to { transform: scaleY(1.7); } }
+#line { font-size: 23px; line-height: 1.4; min-height: 98px; margin: 14px auto; max-width: 640px; }
+#you { min-height: 26px; }
+#typeform { display: flex; gap: 10px; margin-top: 22px; }
+
+/* ---------- Resultaat ---------- */
+.row { display: grid; grid-template-columns: 190px 1fr 56px; gap: 12px; align-items: center; margin: 12px 0; }
+.bar { height: 12px; background: #343844; border-radius: 6px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--c); }
+#quote { font-size: 23px; border-top: 1px solid #343844; padding-top: 20px; margin-top: 24px; }
+details { margin: 0 0 24px; }
+summary { cursor: pointer; }
+#transcript { margin-top: 12px; padding-left: 16px; border-left: 2px solid #343844; }
+#transcript p { white-space: pre-wrap; margin-bottom: 10px; }
+
+/* ---------- Foutmelding ---------- */
+#error { background: #4a1f22; padding: 12px 16px; border-radius: 10px; margin-top: 20px; }
+
+/* ---------- Kleine schermen en minder beweging ---------- */
+@media (max-width: 520px) { .row { grid-template-columns: 1fr 56px; } .bar { grid-column: 1 / -1; grid-row: 2; } }
+@media (prefers-reduced-motion: reduce) { .speaking .mouth { animation: none; } }
