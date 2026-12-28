@@ -1,20 +1,15 @@
-<!DOCTYPE html>
-<html lang="nl">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI-recruiter</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-<main>
+{% extends "layout.html" %}
+{% block title %}Oefenen | AI-recruiter{% endblock %}
+{% block content %}
   <section id="setup">
     <h1>Overleef jij deze recruiter?</h1>
     <p class="muted">{{ max_questions }} vragen, hardop beantwoorden, eerlijke feedback op het einde.</p>
     <div class="cards" id="cards"></div>
     <label for="job">Voor welke functie solliciteer je?</label>
     <input id="job" maxlength="100" value="AI-medewerker bij een rekruteringskantoor">
-    <p></p>
+    <label for="cv">Je cv, als je wil dat de vragen daarover gaan (pdf of txt)</label>
+    <input id="cv" type="file" accept=".pdf,.txt">
+    <p class="muted" id="cvstatus" role="status">Je cv gaat naar de AI-dienst om vragen te maken. Wij bewaren het niet.</p>
     <button class="btn" id="start">Start het gesprek</button>
   </section>
 
@@ -42,6 +37,12 @@
 
   <section id="result" hidden>
     <h1>Je resultaat</h1>
+    <p class="chance"><b id="kans"></b> kans om aangenomen te worden</p>
+    <p id="kans_uitleg"></p>
+    <p class="muted">Dit is een schatting van de AI op basis van dit oefengesprek, geen voorspelling.</p>
+    <h2>Je antwoorden</h2>
+    <div id="answers"></div>
+    <h2>Algemeen</h2>
     <div id="scores"></div>
     <p><b>Sterk:</b> <span id="sterk"></span></p>
     <p><b>Kan beter:</b> <span id="beter"></span></p>
@@ -50,13 +51,15 @@
       <summary>Bekijk het hele gesprek</summary>
       <div id="transcript"></div>
     </details>
+    <p class="muted" id="saved"></p>
     <button class="btn" onclick="location.reload()">Nog een keer</button>
     <button class="btn ghost" id="download">Download als tekst</button>
   </section>
 
   <div id="error" role="alert" hidden><span id="errortext"></span> <button class="btn" id="retry">Probeer opnieuw</button></div>
-</main>
+{% endblock %}
 
+{% block scripts %}
 <script>
 // Gegevens van de server (app.py), gebruikt in script.js.
 const PERSONAS = {{ personas | tojson }};
@@ -65,5 +68,4 @@ const FEATURES = {{ features | tojson }}; // welke extra's aan staan: stem en av
 </script>
 <script src="{{ url_for('static', filename='script.js') }}"></script>
 <script src="{{ url_for('static', filename='call.js') }}"></script>
-</body>
-</html>
+{% endblock %}

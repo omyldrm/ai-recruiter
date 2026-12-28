@@ -8,6 +8,42 @@ main { max-width: 760px; margin: 0 auto; padding: 40px 20px; }
 h1 { font-size: 38px; line-height: 1.15; margin: 0 0 8px; }
 p { margin: 0 0 16px; }
 .muted { color: #a9adb8; }
+h2 { font-size: 26px; line-height: 1.2; margin: 40px 0 12px; }
+a { color: inherit; }
+
+/* ---------- Navigatie ---------- */
+.nav { display: flex; align-items: center; gap: 24px; max-width: 1000px; margin: 0 auto; padding: 16px 20px; }
+.nav a { text-decoration: none; overflow-wrap: anywhere; }
+.nav a:hover { text-decoration: underline; }
+.nav .logo { font-weight: 700; margin-right: auto; }
+body:has(#talk:not([hidden])) .nav { display: none; }
+
+/* ---------- Landingspagina ---------- */
+.hero { padding: 24px 0 8px; }
+.hero h1 { font-size: clamp(38px, 7vw, 64px); line-height: 1.05; letter-spacing: -.02em; max-width: 12em; text-wrap: balance; }
+.lead { font-size: 21px; max-width: 34em; margin: 16px 0 24px; }
+.crew { list-style: none; margin: 48px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px; }
+.crew svg { display: block; width: 88px; margin-bottom: 8px; }
+.crew b, .crew span { display: block; }
+.crew span { color: #a9adb8; font-size: 15px; }
+.block { border-top: 1px solid #343844; padding-top: 4px; margin-top: 48px; }
+.how { padding-left: 1.3em; }
+.how li { margin-bottom: 12px; }
+
+/* ---------- Account ---------- */
+.narrow { max-width: 420px; }
+.stack { display: grid; gap: 14px; justify-items: start; }
+.stack label { width: 100%; margin: 0; }
+.stack input { margin-top: 6px; }
+.message { color: #ff9b9b; margin: 0; }
+.message:empty { display: none; }
+.stats { display: flex; flex-wrap: wrap; gap: 16px 40px; margin: 16px 0; }
+.stats dt { color: #a9adb8; font-size: 15px; }
+.stats dd { margin: 0; font-size: 32px; font-weight: 700; }
+.interview { border-top: 1px solid #343844; padding: 14px 0; margin: 0; overflow-wrap: anywhere; }
+.interview summary { margin-bottom: 8px; }
+.interview summary b { display: inline-block; min-width: 52px; }
+.settings { display: grid; gap: 36px; max-width: 420px; }
 
 /* ---------- Startscherm ---------- */
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin: 24px 0; }
@@ -20,7 +56,9 @@ p { margin: 0 0 16px; }
 /* ---------- Velden en knoppen ---------- */
 input { width: 100%; padding: 12px 14px; font: inherit; color: inherit; background: #20232b; border: 1px solid #4a4f5e; border-radius: 10px; }
 label { display: block; margin-bottom: 6px; }
-.btn { padding: 13px 24px; font: inherit; font-weight: 600; color: #15171c; background: #f2f2f0; border: 0; border-radius: 10px; cursor: pointer; }
+#job { margin-bottom: 18px; }
+#cv { margin-bottom: 8px; }
+.btn { display: inline-block; text-decoration: none; padding: 13px 24px; font: inherit; font-weight: 600; color: #15171c; background: #f2f2f0; border: 0; border-radius: 10px; cursor: pointer; }
 .btn:disabled { opacity: .4; cursor: default; }
 .btn.ghost { color: inherit; background: transparent; border: 1px solid #4a4f5e; }
 .btn.hangup { background: #e5484d; color: #fff; }
@@ -51,18 +89,22 @@ main:has(#talk:not([hidden])) { max-width: 1000px; padding-top: 20px; }
 #typeform { display: flex; gap: 10px; margin-top: 14px; }
 
 /* ---------- Resultaat ---------- */
-.row { display: grid; grid-template-columns: 190px 1fr 56px; gap: 12px; align-items: center; margin: 12px 0; }
+.row { display: grid; grid-template-columns: 190px 1fr 72px; gap: 12px; align-items: center; margin: 12px 0; }
 .bar { height: 12px; background: #343844; border-radius: 6px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--c); }
+.chance { font-size: 23px; }
+.chance b { font-size: 64px; line-height: 1; margin-right: 8px; }
+#answers p { color: #a9adb8; margin-bottom: 20px; }
 #quote { font-size: 23px; border-top: 1px solid #343844; padding-top: 20px; margin-top: 24px; }
 details { margin: 0 0 24px; }
 summary { cursor: pointer; }
-#transcript { margin-top: 12px; padding-left: 16px; border-left: 2px solid #343844; }
-#transcript p { white-space: pre-wrap; margin-bottom: 10px; }
+#transcript, .lines { margin: 12px 0 16px; border-left: 2px solid #343844; padding-left: 16px; }
+#transcript p, .lines p { white-space: pre-wrap; margin-bottom: 10px; }
+.lines small { display: block; color: #a9adb8; font-size: 15px; }
 
 /* ---------- Foutmelding ---------- */
 #error { background: #4a1f22; padding: 12px 16px; border-radius: 10px; margin-top: 20px; }
 
 /* ---------- Kleine schermen en minder beweging ---------- */
-@media (max-width: 520px) { .row { grid-template-columns: 1fr 56px; } .bar { grid-column: 1 / -1; grid-row: 2; } }
+@media (max-width: 520px) { .row { grid-template-columns: 1fr 72px; } .bar { grid-column: 1 / -1; grid-row: 2; } }
 @media (prefers-reduced-motion: reduce) { .speaking .mouth { animation: none; } }

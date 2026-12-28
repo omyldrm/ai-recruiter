@@ -1,7 +1,8 @@
 # AI-recruiter
 
 Oefen een sollicitatiegesprek met een AI-recruiter, met je stem. Kies een persoonlijkheid,
-beantwoord 5 vragen en krijg feedback. Achteraf kan je het hele gesprek nalezen en downloaden.
+beantwoord 5 vragen en krijg feedback. Laad je cv op en de vragen gaan over jouw ervaring.
+Achteraf krijg je een score op 100 per antwoord en een geschatte kans om aangenomen te worden.
 
 **Hoe het werkt:** microfoon → Whisper (spraak naar tekst) → gpt-oss-120b (vragen en feedback) → stem van de browser.
 Whisper en het taalmodel draaien via de API van Groq. Je kan ook Google Gemini gebruiken (zie hieronder). De app zelf is Python (Flask) met HTML en JavaScript.
@@ -39,6 +40,12 @@ GEMINI_API_KEY=jouw_key
 
 Met `PROVIDER=groq` ga je terug. Beide keys mogen tegelijk in `.env` staan.
 
+## Account
+
+Een account is niet verplicht. Als je ingelogd bent, bewaart de app je gesprekken en scores. Je kan je naam en
+wachtwoord wijzigen, gesprekken wissen en je account verwijderen. Alles staat in `data/app.db` op je eigen computer.
+Zet de map `data` nooit op GitHub (staat al in `.gitignore`).
+
 ## Menselijke stem en gezicht
 
 - **Stem:** met `PROVIDER=gemini` praat elke recruiter met een eigen AI-stem. Lukt dat niet, dan neemt de stem van de browser het over.
@@ -46,10 +53,10 @@ Met `PROVIDER=groq` ga je terug. Beide keys mogen tegelijk in `.env` staan.
 
 ## Goed om te weten
 
-- Je stemopname en antwoorden gaan naar de gekozen dienst (Groq of Google). De app zelf bewaart niets.
+- Je stemopname, antwoorden en cv gaan naar de gekozen dienst (Groq of Google). De app bewaart je cv en opnames niet, en gesprekken alleen als je ingelogd bent.
 - Met een Anam-key gaat ook de stem van de recruiter naar Anam. Je eigen camerabeeld verlaat je browser niet.
 - Bij de gratis versie van Gemini mag Google je gegevens gebruiken om zijn producten te verbeteren.
 - Zet `.env` nooit op GitHub (staat al in `.gitignore`).
 - Een opname stopt vanzelf na 2 minuten.
-- De scores zijn om te oefenen, niet om echte kandidaten te beoordelen.
+- De scores en de kans zijn schattingen om te oefenen, niet om echte kandidaten te beoordelen.
 - Nieuwe persoonlijkheid? Voeg een blok toe aan `PERSONAS` in `app.py`.

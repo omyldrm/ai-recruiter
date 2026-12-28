@@ -1,9 +1,8 @@
 // De hele frontend-logica. PERSONAS, MAX en FEATURES komen uit index.html.
-// Stem, gezicht en camera staan in call.js.
+// Stem, gezicht en camera staan in call.js, $ en post() in common.js.
 const MAX_SECONDS = 120; // langste opname per antwoord
 const READY = "Antwoord (spatiebalk)";
-const $ = id => document.getElementById(id);
-let persona = "streng", history = [], recorder = null, busy = true, retryAction = null, report = "";
+let persona = "streng", history = [], recorder = null, busy = true, retryAction = null, report = "", cv = "";
 
 // ---------- Gezicht ----------
 function face(p) {
@@ -49,18 +48,26 @@ async function run(step) {
 }
 $("retry").onclick = () => run(retryAction);
 
-async function post(url, body) {
-  const isForm = body instanceof FormData;
-  let res;
+const conversation = () => ({ persona, job: $("job").value.trim(), history, cv });
+
+// ---------- Cv ----------
+$("cv").onchange = async () => {
+  const file = $("cv").files[0];
+  cv = "";
+  if (!file) { $("cvstatus").textContent = "Geen cv gekozen."; return; }
+  $("start").disabled = true;
+  $("cvstatus").textContent = "Cv lezen...";
   try {
-    res = await fetch(url, { method: "POST", body: isForm ? body : JSON.stringify(body),
-      headers: isForm ? {} : { "Content-Type": "application/json" } });
-  } catch { throw new Error("De app draait niet meer. Start app.py opnieuw."); }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Er ging iets mis. Kijk in de terminal.");
-  return data;
-}
-const conversation = () => ({ persona, job: $("job").value.trim(), history });
+    const form = new FormData();
+    form.append("cv", file);
+    cv = (await post("/api/cv", form)).text;
+    $("cvstatus").textContent = "Cv gelezen. De recruiter stelt er vragen over.";
+  } catch (e) {
+    $("cv").value = "";
+    $("cvstatus").textContent = e.message;
+  }
+  $("start").disabled = false;
+};
 
 // ---------- Gesprek ----------
 async function recruiterTurn() {
@@ -97,18 +104,28 @@ $("repeat").onclick = async () => {
   setBusy(false, READY);
   $("mic").focus();
 };
+// Eén regel met een naam, een balkje en de score.
+function scoreRow(name, value, max) {
+  const row = document.createElement("div"), bar = document.createElement("div"), fill = document.createElement("i");
+  const label = document.createElement("span"), num = document.createElement("b");
+  row.className = "row"; bar.className = "bar";
+  label.textContent = name; num.textContent = `${value}/${max}`; fill.style.width = value / max * 100 + "%";
+  bar.append(fill); row.append(label, bar, num);
+  return row;
+}
 async function showFeedback() {
   setBusy(true, "Punten tellen...");
   const f = await post("/api/feedback", conversation());
-  $("scores").replaceChildren(...Object.entries(f.scores).map(([name, value]) => {
-    const row = document.createElement("div"), bar = document.createElement("div"), fill = document.createElement("i");
-    const label = document.createElement("span"), num = document.createElement("b");
-    row.className = "row"; bar.className = "bar";
-    label.textContent = name; num.textContent = value + "/10"; fill.style.width = value * 10 + "%";
-    bar.append(fill); row.append(label, bar, num);
-    return row;
+  $("kans").textContent = f.kans + "%";
+  $("scores").replaceChildren(...Object.entries(f.scores).map(([name, value]) => scoreRow(name, value, 10)));
+  $("answers").replaceChildren(...f.antwoorden.flatMap((a, i) => {
+    const comment = document.createElement("p");
+    comment.textContent = a.comment;
+    return [scoreRow("Antwoord " + (i + 1), a.score, 100), comment];
   }));
-  for (const k of ["sterk", "beter", "quote"]) $(k).textContent = f[k];
+  $("saved").textContent = f.saved ? "Dit gesprek is bewaard in je account."
+    : "Dit gesprek is niet bewaard. Log de volgende keer eerst in om je scores bij te houden.";
+  for (const k of ["kans_uitleg", "sterk", "beter", "quote"]) $(k).textContent = f[k];
   showTranscript(f);
   show("result");
   endCall();
@@ -123,6 +140,8 @@ function showTranscript(f) {
     return p;
   }));
   report = ["Sollicitatiegesprek: " + $("job").value.trim(),
+    `Geschatte kans om aangenomen te worden: ${f.kans}%. ${f.kans_uitleg}`,
+    f.antwoorden.map((a, i) => `Antwoord ${i + 1}: ${a.score}/100. ${a.comment}`).join("\n"),
     Object.entries(f.scores).map(([name, value]) => `${name}: ${value}/10`).join("\n"),
     "Sterk: " + f.sterk, "Kan beter: " + f.beter, ...lines].join("\n\n");
 }

@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% block title %}{{ "Account maken" if new else "Inloggen" }} | AI-recruiter{% endblock %}
+{% block content %}
+<section class="narrow">
+  <h1>{{ "Maak een account" if new else "Inloggen" }}</h1>
+  <p class="muted">Met een account bewaar je je gesprekken en scores. Oefenen kan ook zonder.</p>
+  <form class="stack" data-api="{{ '/api/register' if new else '/api/login' }}" data-next="/account">
+    {% if new %}
+    <label>Je naam <input name="name" maxlength="50" autocomplete="name" required></label>
+    {% endif %}
+    <label>Gebruikersnaam <input name="username" maxlength="30" autocomplete="username" autocapitalize="none" required></label>
+    <label>Wachtwoord{{ " (minstens 8 tekens)" if new }}
+      <input name="password" type="password" maxlength="200" autocomplete="{{ 'new-password' if new else 'current-password' }}" required></label>
+    <button class="btn">{{ "Account maken" if new else "Inloggen" }}</button>
+    <p class="message" role="alert"></p>
+  </form>
+  {% if new %}<p>Heb je al een account? <a href="/inloggen">Inloggen</a></p>
+  {% else %}<p>Nog geen account? <a href="/registreren">Maak er een</a></p>{% endif %}
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='account.js') }}"></script>{% endblock %}

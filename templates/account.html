@@ -1,0 +1,65 @@
+{% extends "layout.html" %}
+{% block title %}Mijn account | AI-recruiter{% endblock %}
+{% block content %}
+<h1>Dag {{ user.name }}</h1>
+{% if interviews %}
+<dl class="stats">
+  <div><dt>Gesprekken</dt><dd>{{ interviews|length }}</dd></div>
+  <div><dt>Laatste kans</dt><dd>{{ chances[0] }}%</dd></div>
+  <div><dt>Gemiddelde kans</dt><dd>{{ (chances|sum / chances|length)|round|int }}%</dd></div>
+  <div><dt>Beste kans</dt><dd>{{ chances|max }}%</dd></div>
+</dl>
+{% endif %}
+
+<h2>Je gesprekken</h2>
+{% for i in interviews %}
+<details class="interview">
+  <summary><b>{{ i.result.kans }}%</b> <span>{{ i.job }}</span> <span class="muted">{{ i.recruiter }}, {{ i.created }}</span></summary>
+  <p>{{ i.result.kans_uitleg }}</p>
+  <p>{% for name, value in i.result.scores.items() %}{{ name }}: <b>{{ value }}/10</b>{{ ", " if not loop.last }}{% endfor %}</p>
+  <p><b>Sterk:</b> {{ i.result.sterk }}</p>
+  <p><b>Kan beter:</b> {{ i.result.beter }}</p>
+  <div class="lines">
+    {% for line in i.lines %}
+    <p>{{ line.who }}: {{ line.text }}{% if line.rating %}<small><b>{{ line.rating.score }}/100</b> {{ line.rating.comment }}</small>{% endif %}</p>
+    {% endfor %}
+  </div>
+  <form data-api="/api/interviews/{{ i.id }}/delete" data-next="/account" data-confirm="Dit gesprek wissen? Dat kan je niet ongedaan maken.">
+    <button class="btn ghost">Wis dit gesprek</button> <span class="message" role="alert"></span>
+  </form>
+</details>
+{% else %}
+<p>Je hebt nog geen gesprekken. Rond er een af terwijl je ingelogd bent, dan verschijnt het hier.</p>
+<a class="btn" href="/oefenen">Start een gesprek</a>
+{% endfor %}
+
+<h2>Instellingen</h2>
+<div class="settings">
+  <form class="stack" data-api="/api/account/name" data-next="/account">
+    <label>Je naam, zo spreekt de recruiter je aan
+      <input name="name" value="{{ user.name }}" maxlength="50" autocomplete="name" required></label>
+    <button class="btn">Bewaar naam</button>
+    <p class="message" role="alert"></p>
+  </form>
+  <form class="stack" data-api="/api/account/password" data-next="/account">
+    <input type="text" name="username" value="{{ user.username }}" autocomplete="username" hidden>
+    <label>Huidig wachtwoord <input name="old" type="password" autocomplete="current-password" required></label>
+    <label>Nieuw wachtwoord (minstens 8 tekens) <input name="password" type="password" maxlength="200" autocomplete="new-password" required></label>
+    <button class="btn">Wijzig wachtwoord</button>
+    <p class="message" role="alert"></p>
+  </form>
+  <form data-api="/api/logout" data-next="/">
+    <button class="btn ghost">Uitloggen</button> <span class="message" role="alert"></span>
+  </form>
+  <details>
+    <summary>Account verwijderen</summary>
+    <form class="stack" data-api="/api/account/delete" data-next="/" data-confirm="Je account en al je gesprekken definitief wissen?">
+      <p>Dit wist je account en al je gesprekken. Je kan dit niet ongedaan maken.</p>
+      <label>Wachtwoord <input name="old" type="password" autocomplete="current-password" required></label>
+      <button class="btn hangup">Verwijder mijn account</button>
+      <p class="message" role="alert"></p>
+    </form>
+  </details>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='account.js') }}"></script>{% endblock %}

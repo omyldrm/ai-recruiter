@@ -1,0 +1,50 @@
+{% extends "layout.html" %}
+{% block title %}AI-recruiter: oefen je sollicitatiegesprek hardop{% endblock %}
+{% macro face(p) %}
+<svg viewBox="0 0 120 120" aria-hidden="true">
+  <circle cx="60" cy="60" r="54" fill="{{ p.color }}"/>
+  <circle cx="42" cy="54" r="6" fill="#15171c"/><circle cx="78" cy="54" r="6" fill="#15171c"/>
+  <g stroke="#15171c" stroke-width="5" stroke-linecap="round">
+    <path d="M32 39h20" transform="rotate({{ p.brows }} 42 39)"/>
+    <path d="M68 39h20" transform="rotate({{ -p.brows }} 78 39)"/></g>
+  <rect x="44" y="78" width="32" height="8" rx="4" fill="#15171c"/>
+</svg>
+{% endmacro %}
+{% block content %}
+<section class="hero">
+  <h1>Oefen je sollicitatie voor ze echt telt</h1>
+  <p class="lead">Voer een videogesprek met een AI-recruiter die je cv gelezen heeft. Antwoord hardop en krijg een score op elk antwoord.</p>
+  <a class="btn" href="/oefenen">Start een gesprek</a>
+</section>
+
+<ul class="crew">
+  {% for p in personas.values() %}
+  <li>{{ face(p) }}<b>{{ p.name }}</b><span>{{ p.role }}</span></li>
+  {% endfor %}
+</ul>
+
+<section class="block">
+  <h2>Waarom we dit maken</h2>
+  <p>Solliciteren is een vaardigheid, maar je kan ze bijna nergens oefenen. Voor veel mensen is het eerste echte gesprek ook de eerste keer dat ze hun antwoorden hardop zeggen. En dan telt het meteen.</p>
+  <p>Thuis een antwoord bedenken is iets anders dan het uitspreken terwijl iemand je aankijkt. En na een afwijzing hoor je vaak niet wat er beter kon.</p>
+  <p>Daarom deze app. Hier mag je stotteren, opnieuw beginnen en een slecht antwoord geven. Je krijgt te horen waar het misliep, en morgen probeer je het nog eens.</p>
+</section>
+
+<section class="block">
+  <h2>Zo werkt het</h2>
+  <ol class="how">
+    <li><b>Laad je cv op.</b> De recruiter vraagt door over jouw projecten, jobs en studies. Zonder cv kan ook.</li>
+    <li><b>Kies je recruiter.</b> Van de geduldige Sofie tot de strenge Mevrouw De Smet.</li>
+    <li><b>Beantwoord {{ max_questions }} vragen.</b> Met je stem, of typend als je liever niet praat.</li>
+    <li><b>Bekijk je resultaat.</b> Een score op 100 per antwoord, een concrete tip en een schatting van je kans om aangenomen te worden.</li>
+  </ol>
+</section>
+
+<section class="block">
+  <h2>Eerlijk over wat dit is</h2>
+  <p>De recruiters zijn AI, geen echte mensen. De scores helpen je oefenen, maar voorspellen niet wat een echte werkgever beslist. Gebruik ze dus niet om kandidaten te beoordelen.</p>
+  <p>Je cv, je opnames en je antwoorden gaan naar de AI-dienst die de vragen maakt. Wij bewaren alleen gesprekken als je een account hebt, en die kan je altijd wissen. Je cv bewaren we niet.</p>
+  <p class="muted">Gemaakt door Omer, student toegepaste informatica.</p>
+  <a class="btn" href="/oefenen">Start een gesprek</a>
+</section>
+{% endblock %}
