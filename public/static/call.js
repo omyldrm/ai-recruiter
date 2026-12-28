@@ -7,7 +7,15 @@ const AVATAR_WAIT = 12000; // langste wachttijd in ms op de live avatar
 let aiVoice = FEATURES.voice, liveAvatar = FEATURES.avatar;
 let lastVoice = {}, camera = null, callTimer = null;
 
-const speaking = on => $("talk").classList.toggle("speaking", on);
+// De recruiter staat stil terwijl de AI nadenkt, en beweegt vanaf het eerste woord.
+function moveIdle(on) {
+  if (on) $("idle").play().catch(() => {}); // geen video beschikbaar: de foto blijft staan
+  else $("idle").pause();
+}
+function speaking(on) {
+  $("talk").classList.toggle("speaking", on);
+  if (on) moveIdle(true);
+}
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // ---------- Stem ----------
@@ -139,11 +147,11 @@ async function avatarSpeak(client, audio, onStart) {
   const { rate, seconds, sound } = prepareSound(audio);
   const stream = client.createAgentAudioInputStream({ encoding: "pcm_s16le", sampleRate: rate, channels: 1 });
   $("live").muted = false;
-  $("talk").classList.add("live");
   for (let i = 0; i < sound.length; i += 9600) stream.sendAudioChunk(sound.slice(i, i + 9600));
   stream.endSequence();
   // Vanaf het eerste geluid weten we precies hoelang de stem nog duurt.
   await waitForSound($("live").srcObject, 5000);
+  $("talk").classList.add("live"); // nu pas in beeld, anders zie je de mond bewegen zonder geluid
   onStart();
   speaking(true);
   await sleep(seconds * 1000 + 200);

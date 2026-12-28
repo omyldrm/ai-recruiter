@@ -34,6 +34,7 @@ function setBusy(value, label) {
   busy = value;
   $("mic").disabled = $("send").disabled = $("repeat").disabled = value;
   $("mic").textContent = label;
+  moveIdle(!value); // beweegt terwijl jij aan de beurt bent, staat stil terwijl de AI nadenkt
 }
 // Voer een stap uit; bij een fout kan de gebruiker precies die stap herhalen.
 async function run(step) {
