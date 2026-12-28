@@ -1,6 +1,5 @@
 // De hele frontend-logica. PERSONAS, MAX en FEATURES komen uit index.html.
-// Stem, gezicht en camera staan in call.js, $ en post() in common.js.
-const MAX_SECONDS = 120; // langste opname per antwoord
+// Stem, gezicht en camera staan in call.js, de microfoon in mic.js, $ en post() in common.js.
 const READY = "Antwoord (spatiebalk)";
 let persona = "streng", history = [], recorder = null, busy = true, retryAction = null, report = "", cv = "";
 
@@ -88,8 +87,7 @@ async function recruiterTurn() {
     setBusy(true, "Luister...");
   });
   if (done) return run(showFeedback);
-  setBusy(false, READY);
-  $("mic").focus();
+  yourTurn();
 }
 // Balkje bovenaan: een streepje per vraag, gekleurd als die al gesteld is.
 function showSteps(count) {
@@ -101,11 +99,11 @@ function showSteps(count) {
 }
 // Leest de vraag opnieuw voor. De stem is bewaard, dus zonder nieuw verzoek aan de AI.
 $("repeat").onclick = async () => {
-  if (busy || recorder) return;
+  if (busy) return;
+  recorder?.finish(false);
   setBusy(true, "Luister...");
   await speak($("line").textContent, startAvatar());
-  setBusy(false, READY);
-  $("mic").focus();
+  yourTurn();
 };
 // Eén regel met een naam, een balkje en de score.
 function scoreRow(name, value, max) {
@@ -170,62 +168,8 @@ $("start").onclick = () => {
 $("typeform").onsubmit = e => {
   e.preventDefault();
   const text = $("typed").value.trim();
-  if (busy || recorder || !text) return;
+  if (busy || !text) return;
+  recorder?.finish(false);
   $("typed").value = "";
   answer(text);
 };
-
-// ---------- Microfoon ----------
-const clock = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
-async function toggleMic() {
-  if (recorder) { recorder.stop(); return; }
-  if (busy) return;
-  setBusy(true, "Microfoon starten...");
-  let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
-  catch {
-    $("you").textContent = "Geen toegang tot je microfoon. Geef toestemming in de browser of typ je antwoord.";
-    return setBusy(false, READY);
-  }
-  const chunks = [];
-  recorder = new MediaRecorder(stream);
-  recorder.ondataavailable = e => chunks.push(e.data);
-  // Toon hoelang de opname loopt en stop vanzelf aan het maximum.
-  const started = Date.now();
-  const tick = () => {
-    const seconds = Math.floor((Date.now() - started) / 1000);
-    $("you").textContent = `Opname ${clock(seconds)} van ${clock(MAX_SECONDS)}`;
-    if (seconds >= MAX_SECONDS && recorder.state === "recording") recorder.stop();
-  };
-  const timer = setInterval(tick, 250);
-  recorder.onstop = () => {
-    clearInterval(timer);
-    $("you").textContent = "";
-    const type = recorder.mimeType;
-    stream.getTracks().forEach(t => t.stop());
-    recorder = null;
-    $("mic").classList.remove("rec");
-    run(async () => {
-      setBusy(true, "Schrijft mee...");
-      const form = new FormData();
-      form.append("audio", new Blob(chunks, { type }), type.includes("mp4") ? "audio.mp4" : type.includes("ogg") ? "audio.ogg" : "audio.webm");
-      const { text } = await post("/api/transcribe", form);
-      if (text) return answer(text);
-      $("you").textContent = "Ik hoorde niets. Probeer opnieuw.";
-      setBusy(false, READY);
-    });
-  };
-  recorder.start();
-  tick();
-  setBusy(false, "Stop en verstuur (spatiebalk)");
-  $("send").disabled = $("repeat").disabled = true;
-  $("mic").classList.add("rec");
-}
-$("mic").onclick = toggleMic;
-document.addEventListener("keydown", e => {
-  if (e.code !== "Space" || e.repeat || $("talk").hidden || e.target.matches("input, button:not(#mic)")) return;
-  e.preventDefault();
-  toggleMic();
-});
-// Voorkomt dat de spatiebalk ook nog eens op de knop klikt.
-$("mic").addEventListener("keyup", e => { if (e.code === "Space") e.preventDefault(); });

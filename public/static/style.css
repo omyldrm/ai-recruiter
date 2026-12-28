@@ -120,7 +120,11 @@ main:has(#talk:not([hidden])) { max-width: 1000px; padding-top: 20px; }
 .speaking .mouth { animation: talk .26s infinite alternate; transform-origin: 60px 82px; }
 @keyframes talk { from { transform: scaleY(.3); } to { transform: scaleY(1.7); } }
 #line { font-size: 23px; line-height: 1.4; min-height: 64px; margin: 14px auto 8px; max-width: 860px; }
-#you { min-height: 26px; }
+#you { min-height: 26px; margin-bottom: 8px; }
+#level { width: 200px; margin: 0 auto 12px; }
+#level i { background: var(--accent); transition: width .1s; }
+.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.link { margin-top: 10px; padding: 4px 8px; font: inherit; font-size: 15px; color: var(--muted); background: none; border: 0; text-decoration: underline; cursor: pointer; }
 #typeform { display: flex; gap: 10px; margin-top: 14px; }
 
 /* ---------- Resultaat ---------- */

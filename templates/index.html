@@ -25,10 +25,14 @@
     </div>
     <p id="line" aria-live="polite"></p>
     <p class="muted" id="you"></p>
+    <div class="bar" id="level" aria-hidden="true" hidden><i></i></div>
+    <div class="controls">
     <button class="btn" id="mic" disabled>Even wachten</button>
     <button class="btn ghost" id="repeat" disabled>Herhaal de vraag</button>
     <button class="btn ghost" id="camera">Camera aan</button>
     <button class="btn hangup" id="hangup">Ophangen</button>
+    </div>
+    <button class="link" id="auto" type="button"></button>
     <form id="typeform">
       <input id="typed" aria-label="Typ je antwoord" placeholder="Of typ je antwoord" autocomplete="off">
       <button class="btn" id="send">Verstuur</button>
@@ -68,4 +72,5 @@ const FEATURES = {{ features | tojson }}; // welke extra's aan staan: stem en av
 </script>
 <script src="{{ url_for('static', filename='script.js') }}"></script>
 <script src="{{ url_for('static', filename='call.js') }}"></script>
+<script src="{{ url_for('static', filename='mic.js') }}"></script>
 {% endblock %}

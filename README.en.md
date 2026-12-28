@@ -13,7 +13,7 @@ Practise a job interview on a video call with an AI recruiter. You answer 5 ques
 
 ## How does it work?
 
-1. The browser records your answer.
+1. The app starts listening when the recruiter is done and stops after 2.5 seconds of silence. You can also use the space bar or type.
 2. A speech model turns the recording into text.
 3. A language model comes up with the next question.
 4. The recruiter says that question out loud. After 5 answers, the language model writes the feedback.
@@ -105,7 +105,7 @@ Note: anyone with the link uses your API keys and limits.
 ## Limitations
 
 - The scores and the hiring chance are AI estimates. They are meant for practice, not for judging real candidates.
-- A recording stops by itself after 2 minutes.
+- An answer can last 2 minutes at most.
 - Scanned CVs don't work, because they contain no text.
 - A forgotten password can't be recovered.
 
@@ -116,7 +116,8 @@ Note: anyone with the link uses your API keys and limits.
 | `app.py` | Server, recruiters and prompts |
 | `database.py` | Accounts and saved interviews |
 | `templates/` | The pages |
-| `public/static/script.js` | Interview flow, microphone and results |
+| `public/static/script.js` | Interview flow and results |
+| `public/static/mic.js` | Microphone and automatic listening |
 | `public/static/call.js` | Voice, avatar and camera |
 
 Want to add a recruiter? Add a block to `PERSONAS` in `app.py`. The rest follows automatically.

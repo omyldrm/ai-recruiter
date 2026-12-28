@@ -13,7 +13,7 @@ Oefen een sollicitatiegesprek in een videogesprek met een AI-recruiter. Je antwo
 
 ## Hoe werkt het?
 
-1. De browser neemt je antwoord op.
+1. De app luistert zodra de recruiter klaar is en stopt als je 2,5 seconden zwijgt. De spatiebalk of typen kan ook.
 2. Een spraakmodel zet de opname om in tekst.
 3. Een taalmodel bedenkt de volgende vraag.
 4. De recruiter spreekt die vraag uit. Na 5 antwoorden maakt het taalmodel de feedback.
@@ -105,7 +105,7 @@ Let op: iedereen met de link gebruikt jouw API-keys en limieten.
 ## Beperkingen
 
 - De scores en de kans zijn schattingen van een AI. Ze zijn bedoeld om te oefenen, niet om echte kandidaten te beoordelen.
-- Een opname stopt vanzelf na 2 minuten.
+- Een antwoord mag hoogstens 2 minuten duren.
 - Een gescand cv werkt niet, want daar zit geen tekst in.
 - Een vergeten wachtwoord kan je niet herstellen.
 
@@ -116,7 +116,8 @@ Let op: iedereen met de link gebruikt jouw API-keys en limieten.
 | `app.py` | Server, recruiters en prompts |
 | `database.py` | Accounts en bewaarde gesprekken |
 | `templates/` | De pagina's |
-| `public/static/script.js` | Verloop van het gesprek, microfoon en resultaat |
+| `public/static/script.js` | Verloop van het gesprek en resultaat |
+| `public/static/mic.js` | Microfoon en automatisch luisteren |
 | `public/static/call.js` | Stem, avatar en camera |
 
 Een recruiter toevoegen? Zet een blok bij in `PERSONAS` in `app.py`. De rest volgt vanzelf.

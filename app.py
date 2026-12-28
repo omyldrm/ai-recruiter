@@ -407,21 +407,31 @@ def read_cv():
     return jsonify(text=text[:MAX_CV])
 
 
-def transcribe_groq(audio):
+def known_words(job, cv):
+    """Namen en vaktermen uit de functie en het cv, zodat de spraakherkenning ze juist schrijft."""
+    words = re.findall(r"\b[A-Z][\w+#-]*(?:\.\w+)*[+#]*", f"{job} {cv}")
+    return list(dict.fromkeys(word for word in words if len(word) > 2))[:150]
+
+
+def transcribe_groq(audio, words):
     result = call_api("audio/transcriptions",
                       files={"file": (audio.filename, audio.read(), audio.mimetype)},
-                      data={"model": AI["speech_model"], "language": "nl", "temperature": "0"})
+                      data={"model": AI["speech_model"], "language": "nl", "temperature": "0",
+                            "prompt": ("Sollicitatiegesprek. " + ", ".join(words))[:600]})
     return result["text"]
 
 
-def transcribe_gemini(audio):
+def transcribe_gemini(audio, words):
     """Gemini wil de opname als base64-tekst in JSON in plaats van als bestand."""
-    result = call_api("interactions", json={
+    settings = {"language_codes": ["nl-NL"]}
+    if words:
+        settings["custom_vocabulary"] = words
+    result = call_api("interactions", timeout=25, json={
         "model": AI["speech_model"],
         "store": False,  # Google hoeft de opname niet te bewaren om ze later op te vragen
         "input": [{"type": "audio", "mime_type": audio.mimetype,
                    "data": base64.b64encode(audio.read()).decode()}],
-        "generation_config": {"transcription_config": {"language_codes": ["nl-NL"]}},
+        "generation_config": {"transcription_config": settings},
     })
     return "".join(part.get("text", "")
                    for step in result.get("steps", []) if step.get("type") == "model_output"
@@ -431,7 +441,10 @@ def transcribe_gemini(audio):
 @app.post("/api/transcribe")
 def transcribe():
     audio = request.files["audio"]
-    text = transcribe_gemini(audio) if PROVIDER == "gemini" else transcribe_groq(audio)
+    words = known_words(request.form.get("job", "")[:100], request.form.get("cv", "")[:MAX_CV])
+    start = time.time()
+    text = transcribe_gemini(audio, words) if PROVIDER == "gemini" else transcribe_groq(audio, words)
+    print(f"{AI['speech_model']}: spraak omgezet na {time.time() - start:.1f} seconden")
     return jsonify(text=text.strip())
 
 
@@ -453,7 +466,9 @@ def chat():
     system = (f"Je bent {persona['name']} en voert een sollicitatiegesprek in het Nederlands voor de "
               f"functie '{job}'. {persona['style']} {task} "
               "Gebruik maximaal 3 korte zinnen. Je tekst wordt voorgelezen: geen opmaak, lijstjes of "
-              "emoji. Vraag nooit naar leeftijd, gezondheid, geloof, afkomst of gezinsplannen.")
+              "emoji. Vraag nooit naar leeftijd, gezondheid, geloof, afkomst of gezinsplannen. "
+              "De antwoorden komen uit spraakherkenning: leid een vreemd woord af uit de context, en vraag "
+              "vriendelijk om te herhalen als je het antwoord echt niet begrijpt.")
     if user:
         system += f" De kandidaat heet {user['name']}."
     if cv:
