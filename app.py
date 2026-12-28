@@ -36,6 +36,9 @@ if PROVIDER not in PROVIDERS:
     raise SystemExit(f"Onbekende PROVIDER '{PROVIDER}' in .env. Kies uit: {', '.join(PROVIDERS)}.")
 AI = PROVIDERS[PROVIDER]
 MAX_QUESTIONS = 5
+MAX_WAIT = 10       # seconden wachten op het gewone model als er een reserve is
+BACKUP_TIME = 300   # seconden bij het reservemodel blijven na drukte
+backup_until = 0    # tot wanneer we het reservemodel gebruiken
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024  # max. 20 MB audio
@@ -112,7 +115,7 @@ class ApiError(Exception):
 
 
 class OverloadedError(ApiError):
-    """De AI-dienst heeft het te druk (code 503)."""
+    """De AI-dienst heeft het te druk (code 503) of antwoordt te traag."""
 
 
 @app.errorhandler(ApiError)
@@ -120,7 +123,7 @@ def show_error(error):
     return jsonify(error=str(error)), 502
 
 
-def call_api(path, **kwargs):
+def call_api(path, timeout=60, **kwargs):
     """Stuur een verzoek naar de gekozen AI-dienst en vertaal fouten naar duidelijke taal."""
     key = os.getenv(AI["key"], "")
     if not key or key.startswith("plak_hier"):
@@ -132,10 +135,12 @@ def call_api(path, **kwargs):
         headers = {"Authorization": f"Bearer {key}"}
     try:
         for wait in (1, 0):  # te druk? wacht 1 seconde en probeer nog een keer
-            response = requests.post(f"{AI['url']}/{path}", timeout=60, headers=headers, **kwargs)
+            response = requests.post(f"{AI['url']}/{path}", timeout=timeout, headers=headers, **kwargs)
             if response.status_code != 503:
                 break
             time.sleep(wait)
+    except requests.Timeout:
+        raise OverloadedError("De AI-dienst antwoordt te traag. Wacht even en probeer opnieuw.")
     except requests.RequestException:
         raise ApiError("Geen verbinding met de AI-dienst. Controleer je internet.")
     # Gemini geeft bij een foute key code 400 in plaats van 401.
@@ -152,20 +157,28 @@ def call_api(path, **kwargs):
 
 
 def ask_model(messages, **options):
+    global backup_until
     body = {"model": AI["chat_model"], "messages": messages,
             "max_completion_tokens": AI["max_tokens"], **options}
     if PROVIDER == "gemini" or "gpt-oss" in AI["chat_model"]:
         body["reasoning_effort"] = "low"  # sneller antwoord
     # Gemini begrijpt dezelfde verzoeken als Groq, maar op een ander adres.
     path = "openai/chat/completions" if PROVIDER == "gemini" else "chat/completions"
-    try:
+    start = time.time()
+    if "backup_model" not in AI:
         result = call_api(path, json=body)
-    except OverloadedError:
-        if "backup_model" not in AI:
-            raise
-        print(f"{body['model']} is overbelast, we gebruiken {AI['backup_model']}.")
-        body["model"] = AI["backup_model"]
-        result = call_api(path, json=body)
+    else:
+        result = None
+        if start > backup_until:
+            try:
+                result = call_api(path, timeout=MAX_WAIT, json=body)
+            except OverloadedError:
+                backup_until = time.time() + BACKUP_TIME
+                print(f"{body['model']} is te druk of te traag, we gebruiken even {AI['backup_model']}.")
+        if result is None:
+            body["model"] = AI["backup_model"]
+            result = call_api(path, timeout=30, json=body)
+    print(f"{body['model']}: antwoord na {time.time() - start:.1f} seconden")
     answer = result["choices"][0]["message"].get("content")
     if not answer:
         raise ApiError("De AI gaf een leeg antwoord. Probeer opnieuw.")
