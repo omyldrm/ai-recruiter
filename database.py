@@ -10,6 +10,7 @@ import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import psycopg
 from dotenv import load_dotenv
@@ -50,6 +51,11 @@ LOCK_TABLES = """
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE interviews ENABLE ROW LEVEL SECURITY;
 """
+
+
+# Op Vercel kan de app geen bestanden bewaren.
+if os.getenv("VERCEL") and not (URL and os.getenv("SECRET_KEY")):
+    raise SystemExit("Zet DATABASE_URL en SECRET_KEY bij de Environment Variables van je Vercel-project.")
 
 
 class DatabaseError(Exception):
@@ -149,7 +155,7 @@ def delete_user(user_id):
 # ---------- Gesprekken ----------
 def add_interview(user_id, persona, job, history, result):
     run("INSERT INTO interviews (user_id, created, persona, job, history, result) VALUES (%s, %s, %s, %s, %s, %s)",
-        user_id, datetime.now().strftime("%d/%m/%Y %H:%M"), persona, job, json.dumps(history), json.dumps(result))
+        user_id, datetime.now(ZoneInfo("Europe/Brussels")).strftime("%d/%m/%Y %H:%M"), persona, job, json.dumps(history), json.dumps(result))
 
 
 def get_interviews(user_id):

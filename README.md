@@ -56,6 +56,15 @@ Zet de map `data` nooit op GitHub (staat al in `.gitignore`).
 Haal `DATABASE_URL` weer weg om terug te gaan naar het lokale bestand. Accounts verhuizen niet mee.
 Een gratis project pauzeert als het ongeveer een week weinig gebruikt is. Zet het dan weer aan in Supabase.
 
+## Online zetten met Vercel
+
+1. Zet de code op GitHub en importeer de repository op https://vercel.com/new
+2. Voeg bij Environment Variables je instellingen uit `.env` toe. `DATABASE_URL` (Supabase) en `SECRET_KEY` zijn daar verplicht.
+   Een `SECRET_KEY` maak je met `python -c "import secrets; print(secrets.token_hex(32))"`.
+3. Klik op Deploy. Na elke push naar `main` zet Vercel de nieuwe versie online.
+
+Wie de link heeft, gebruikt jouw API-keys en limieten.
+
 ## Menselijke stem en gezicht
 
 - **Stem:** met `PROVIDER=gemini` praat elke recruiter met een eigen AI-stem. Lukt dat niet, dan neemt de stem van de browser het over.

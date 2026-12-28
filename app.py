@@ -54,9 +54,11 @@ MAX_WAIT = 10       # seconden wachten op het gewone model als er een reserve is
 BACKUP_TIME = 300   # seconden bij het reservemodel blijven na drukte
 backup_until = 0    # tot wanneer we het reservemodel gebruiken
 
-app = Flask(__name__)
+# Vercel serveert de map public zelf. Lokaal doet Flask dat, op hetzelfde adres (/static/...).
+app = Flask(__name__, static_folder="public/static", static_url_path="/static")
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024  # max. 20 MB audio
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"  # andere websites kunnen niet namens jou posten
+app.config["SESSION_COOKIE_SECURE"] = bool(os.getenv("VERCEL"))  # online: login-cookie alleen via https
 app.secret_key = os.getenv("SECRET_KEY") or database.secret_key()
 MAX_CV = 6000  # zoveel tekens van het cv gaan mee naar de AI
 
