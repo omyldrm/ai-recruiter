@@ -6,7 +6,7 @@
 <title>{% block title %}AI-recruiter{% endblock %}</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
-<body>
+<body class="{% block body %}{% endblock %}">
 <nav class="nav">
   <a class="logo" href="/">AI-recruiter</a>
   <a href="/oefenen">Oefenen</a>
