@@ -1,5 +1,5 @@
 /* ---------- Basis ---------- */
-/* --c is de kleur van de gekozen persoonlijkheid (gezet in index.html). */
+/* --c is de kleur van de gekozen persoonlijkheid (gezet in script.js). */
 :root { --c: #e5484d; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
