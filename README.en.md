@@ -26,7 +26,7 @@ Practise a job interview on a video call with an AI recruiter. You answer 5 ques
 | Human face | Anam (optional) |
 | Database | SQLite, or Supabase (PostgreSQL) |
 
-If a service fails, the interview continues where it can: a backup model when Gemini is busy, the browser's voice instead of the AI voice, and a drawn face instead of the avatar.
+If a service fails, the interview continues where it can: a backup model when Gemini is busy or you reach your limit, the browser's voice instead of the AI voice, and a drawn face instead of the avatar.
 
 ## Getting started on Windows
 

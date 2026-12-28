@@ -32,9 +32,10 @@ PROVIDERS = {
         "key": "GEMINI_API_KEY",
         "url": os.getenv("GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta"),
         "chat_model": os.getenv("GEMINI_CHAT_MODEL", "gemini-helium"),
-        "backup_model": os.getenv("GEMINI_BACKUP_MODEL", "gemini-3.5-flash-lite"),  # bij drukte
+        "backup_model": os.getenv("GEMINI_BACKUP_MODEL", "gemini-3.5-flash-lite"),  # bij drukte of een volle limiet
         "speech_model": os.getenv("GEMINI_SPEECH_MODEL", "gemini-transcribe-1"),
         "voice_model": os.getenv("GEMINI_VOICE_MODEL", "gemini-3.8-flash-lite-tts"),
+        "backup_voice_model": os.getenv("GEMINI_BACKUP_VOICE_MODEL", "gemini-3.8-flash-tts"),  # heeft een eigen limiet
         "max_tokens": 4000,  # hoger, want bij Gemini telt het denkwerk mee
     },
 }
@@ -162,6 +163,10 @@ class OverloadedError(ApiError):
     """De AI-dienst heeft het te druk (code 503) of antwoordt te traag."""
 
 
+class LimitError(OverloadedError):
+    """De limiet van dit model is op (code 429). Een ander model heeft een eigen limiet."""
+
+
 @app.errorhandler(ApiError)
 def show_error(error):
     return jsonify(error=str(error)), error.code
@@ -196,7 +201,8 @@ def call_api(path, timeout=60, **kwargs):
     if response.status_code == 401 or "valid API key" in response.text:
         raise ApiError("De API-key klopt niet. Controleer het bestand .env.")
     if response.status_code == 429:
-        raise ApiError("Limiet van de API bereikt. Wacht een minuut en probeer opnieuw.")
+        raise LimitError("Limiet van de API bereikt. Wacht een minuut en probeer opnieuw. "
+                         "Lukt het dan nog niet, dan is je daglimiet op.")
     if response.status_code == 503:
         raise OverloadedError("De AI-dienst is overbelast. Wacht even en probeer opnieuw.")
     if not response.ok:
@@ -223,7 +229,7 @@ def ask_model(messages, **options):
                 result = call_api(path, timeout=MAX_WAIT, json=body)
             except OverloadedError:
                 backup_until = time.time() + BACKUP_TIME
-                print(f"{body['model']} is te druk of te traag, we gebruiken even {AI['backup_model']}.")
+                print(f"{body['model']} is vol, te druk of te traag, we gebruiken even {AI['backup_model']}.")
         if result is None:
             body["model"] = AI["backup_model"]
             result = call_api(path, timeout=30, json=body)
@@ -536,7 +542,7 @@ def speak():
     data = request.get_json()
     persona = PERSONAS.get(data.get("persona"), PERSONAS["streng"])
     start = time.time()
-    result = call_api("interactions", timeout=15, json={
+    body = {
         "model": AI["voice_model"],
         "store": False,
         "input": [{"type": "user_input", "content": [{
@@ -544,8 +550,14 @@ def speak():
             "annotations": [{"type": "speech_metadata", "style": persona["mood"]}]}]}],
         "response_format": {"type": "audio"},
         "generation_config": {"speech_config": [{"voice": persona["voice"]}]},
-    })
-    print(f"{AI['voice_model']}: stem na {time.time() - start:.1f} seconden")
+    }
+    try:
+        result = call_api("interactions", timeout=15, json=body)
+    except LimitError:  # het reservemodel kent dezelfde stemmen
+        print(f"{body['model']} zit aan zijn limiet, we gebruiken {AI['backup_voice_model']}.")
+        body["model"] = AI["backup_voice_model"]
+        result = call_api("interactions", timeout=15, json=body)
+    print(f"{body['model']}: stem na {time.time() - start:.1f} seconden")
     sound = [part["data"] for step in result.get("steps", []) if step.get("type") == "model_output"
              for part in step.get("content", []) if part.get("type") == "audio"]
     if not sound:

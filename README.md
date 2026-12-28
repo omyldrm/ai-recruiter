@@ -26,7 +26,7 @@ Oefen een sollicitatiegesprek in een videogesprek met een AI-recruiter. Je antwo
 | Menselijk gezicht | Anam (optioneel) |
 | Database | SQLite, of Supabase (PostgreSQL) |
 
-Als een dienst uitvalt, gaat het gesprek zo veel mogelijk door: een reservemodel bij drukte op Gemini, de stem van de browser in plaats van de AI-stem, en een getekend gezicht in plaats van de avatar.
+Als een dienst uitvalt, gaat het gesprek zo veel mogelijk door: een reservemodel als Gemini het te druk heeft of je limiet op is, de stem van de browser in plaats van de AI-stem, en een getekend gezicht in plaats van de avatar.
 
 ## Starten op Windows
 
