@@ -23,20 +23,32 @@ label { display: block; margin-bottom: 6px; }
 .btn { padding: 13px 24px; font: inherit; font-weight: 600; color: #15171c; background: #f2f2f0; border: 0; border-radius: 10px; cursor: pointer; }
 .btn:disabled { opacity: .4; cursor: default; }
 .btn.ghost { color: inherit; background: transparent; border: 1px solid #4a4f5e; }
+.btn.hangup { background: #e5484d; color: #fff; }
 .btn.rec { background: #ff6b6b; }
 :focus-visible { outline: 3px solid #7cb7ff; outline-offset: 2px; }
 
 /* ---------- Gesprek ---------- */
 #talk { text-align: center; }
-.steps { display: flex; gap: 6px; max-width: 320px; margin: 0 auto 20px; }
+main:has(#talk:not([hidden])) { max-width: 1000px; padding-top: 20px; }
+/* Het videoscherm: lagen op elkaar, van getekend gezicht tot live avatar. */
+.screen { position: relative; height: min(56vh, 560px); display: grid; place-items: center; background: #0c0d11; border: 2px solid #343844; border-radius: 16px; overflow: hidden; }
+.speaking .screen { border-color: var(--c); }
+#idle, #live { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; opacity: 0; transition: opacity .25s; }
+.human #idle, .live #live { opacity: 1; }
+.tag { position: absolute; padding: 4px 12px; font-size: 15px; background: rgb(12 13 17 / .75); border-radius: 8px; }
+#who { left: 14px; bottom: 14px; }
+#who:empty { display: none; }
+#calltime { right: 14px; top: 14px; font-variant-numeric: tabular-nums; }
+#self { position: absolute; right: 14px; bottom: 14px; width: 22%; aspect-ratio: 4 / 3; object-fit: cover; transform: scaleX(-1); border: 2px solid #343844; border-radius: 10px; }
+.steps { position: absolute; top: 24px; left: 14px; width: 160px; display: flex; gap: 6px; }
 .steps i { flex: 1; height: 6px; background: #343844; border-radius: 3px; }
 .steps i.on { background: var(--c); }
 #face svg { width: 210px; }
 .speaking .mouth { animation: talk .26s infinite alternate; transform-origin: 60px 82px; }
 @keyframes talk { from { transform: scaleY(.3); } to { transform: scaleY(1.7); } }
-#line { font-size: 23px; line-height: 1.4; min-height: 98px; margin: 14px auto; max-width: 640px; }
+#line { font-size: 23px; line-height: 1.4; min-height: 64px; margin: 14px auto 8px; max-width: 860px; }
 #you { min-height: 26px; }
-#typeform { display: flex; gap: 10px; margin-top: 22px; }
+#typeform { display: flex; gap: 10px; margin-top: 14px; }
 
 /* ---------- Resultaat ---------- */
 .row { display: grid; grid-template-columns: 190px 1fr 56px; gap: 12px; align-items: center; margin: 12px 0; }

@@ -1,6 +1,6 @@
 """AI-recruiter: een sollicitatiegesprek oefenen met een AI, met je stem.
 
-Stroom:  microfoon -> Whisper (spraak naar tekst) -> taalmodel -> stem van de browser
+Stroom:  microfoon -> Whisper (spraak naar tekst) -> taalmodel -> stem en gezicht
 """
 import base64
 import json
@@ -9,7 +9,7 @@ import time
 
 import requests
 from dotenv import load_dotenv
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request
 
 load_dotenv()
 
@@ -28,6 +28,7 @@ PROVIDERS = {
         "chat_model": os.getenv("GEMINI_CHAT_MODEL", "gemini-helium"),
         "backup_model": os.getenv("GEMINI_BACKUP_MODEL", "gemini-3.5-flash-lite"),  # bij drukte
         "speech_model": os.getenv("GEMINI_SPEECH_MODEL", "gemini-transcribe-1"),
+        "voice_model": os.getenv("GEMINI_VOICE_MODEL", "gemini-3.8-flash-lite-tts"),
         "max_tokens": 4000,  # hoger, want bij Gemini telt het denkwerk mee
     },
 }
@@ -35,6 +36,13 @@ PROVIDER = os.getenv("PROVIDER", "groq").strip().lower()
 if PROVIDER not in PROVIDERS:
     raise SystemExit(f"Onbekende PROVIDER '{PROVIDER}' in .env. Kies uit: {', '.join(PROVIDERS)}.")
 AI = PROVIDERS[PROVIDER]
+
+# Anam maakt het menselijke gezicht. Zonder key toont de app een getekend gezicht.
+ANAM_URL = os.getenv("ANAM_URL", "https://api.anam.ai/v1")
+ANAM_KEY = os.getenv("ANAM_API_KEY", "")
+if ANAM_KEY.startswith("plak_hier"):
+    ANAM_KEY = ""
+
 MAX_QUESTIONS = 5
 MAX_WAIT = 10       # seconden wachten op het gewone model als er een reserve is
 BACKUP_TIME = 300   # seconden bij het reservemodel blijven na drukte
@@ -44,6 +52,7 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024  # max. 20 MB audio
 
 # Een persoonlijkheid toevoegen? Zet hier een blok bij, de rest volgt vanzelf.
+# rate en pitch zijn voor de browserstem; voice en mood voor de Gemini-stem; avatar is het gezicht bij Anam.
 PERSONAS = {
     "streng": {
         "name": "Mevrouw De Smet",
@@ -52,6 +61,9 @@ PERSONAS = {
         "brows": 14,
         "rate": 0.95,
         "pitch": 0.8,
+        "voice": "Gacrux",
+        "mood": "strict, dry and formal",
+        "avatar": "edcb8f1a-334f-4cdb-871c-5c513db806a7",
         "style": "Je bent streng, droog en moeilijk te overtuigen. Je spreekt de kandidaat "
                  "aan met 'u'. Je prikt door vage antwoorden heen en vraagt om bewijs.",
     },
@@ -62,6 +74,9 @@ PERSONAS = {
         "brows": -12,
         "rate": 1.15,
         "pitch": 1.25,
+        "voice": "Fenrir",
+        "mood": "very excited, fast and energetic",
+        "avatar": "ecfb2ddb-80ec-4526-88a7-299a4738957c",
         "style": "Je bent extreem enthousiast en gebruikt te veel Engelse startup-termen. "
                  "Alles is 'disruptive'. Toch stel je echte, bruikbare vragen.",
     },
@@ -72,6 +87,9 @@ PERSONAS = {
         "brows": -4,
         "rate": 1.0,
         "pitch": 0.9,
+        "voice": "Algenib",
+        "mood": "jovial, amused and relaxed",
+        "avatar": "81b70170-2e80-4e4b-a6fb-e04ac110dc4b",
         "style": "Je bent een joviale Vlaamse nonkel op een familiefeest. Je begrijpt weinig "
                  "van computers, vergelijkt alles met vroeger en vraagt of er wel geld mee te "
                  "verdienen valt. Je bent grappig, nooit kwetsend.",
@@ -83,6 +101,9 @@ PERSONAS = {
         "brows": -8,
         "rate": 0.95,
         "pitch": 1.1,
+        "voice": "Sulafat",
+        "mood": "warm, calm and encouraging",
+        "avatar": "6dbc1e47-7768-403e-878a-94d7fcc3677b",
         "style": "Je bent warm, rustig en geduldig. Je stelt eenvoudige, realistische vragen en "
                  "helpt met een kleine hint als een antwoord te kort is. Je maakt geen grappen.",
     },
@@ -93,6 +114,9 @@ PERSONAS = {
         "brows": 6,
         "rate": 1.05,
         "pitch": 0.85,
+        "voice": "Iapetus",
+        "mood": "down-to-earth and curious",
+        "avatar": "8a339c9f-0666-46bd-ab27-e90acd0409dc",
         "style": "Je bent nuchter en nieuwsgierig. Je vraagt naar echte projecten, gemaakte keuzes, "
                  "fouten en hoe de kandidaat een probleem aanpakt. Pas de vaktermen aan de functie "
                  "aan en vraag nooit om code voor te lezen.",
@@ -104,6 +128,9 @@ PERSONAS = {
         "brows": 10,
         "rate": 1.25,
         "pitch": 0.95,
+        "voice": "Orus",
+        "mood": "rushed, impatient and brisk",
+        "avatar": "19d18eb0-5346-4d50-a77f-26b3723ed79d",
         "style": "Je hebt altijd haast en moet zo naar een andere vergadering. Je spreekt de "
                  "kandidaat aan met 'u', stelt korte, directe vragen en wil meteen de kern horen.",
     },
@@ -197,8 +224,11 @@ def read_conversation():
 
 @app.get("/")
 def index():
-    public = {key: {k: v for k, v in p.items() if k != "style"} for key, p in PERSONAS.items()}
-    return render_template("index.html", personas=public, max_questions=MAX_QUESTIONS)
+    # Alleen wat de browser nodig heeft; de prompts blijven op de server.
+    public = {key: {k: p[k] for k in ("name", "role", "color", "brows", "rate", "pitch")}
+              for key, p in PERSONAS.items()}
+    features = {"voice": "voice_model" in AI, "avatar": bool(ANAM_KEY)}
+    return render_template("index.html", personas=public, max_questions=MAX_QUESTIONS, features=features)
 
 
 def transcribe_groq(audio):
@@ -273,6 +303,68 @@ def feedback():
         raise ApiError("De feedback kwam niet goed door. Probeer opnieuw.")
 
 
+@app.post("/api/speak")
+def speak():
+    """Zet de tekst van de recruiter om in een menselijke stem (alleen met Gemini)."""
+    if "voice_model" not in AI:
+        raise ApiError("Deze AI-dienst heeft geen stem.")
+    data = request.get_json()
+    persona = PERSONAS.get(data.get("persona"), PERSONAS["streng"])
+    start = time.time()
+    result = call_api("interactions", timeout=15, json={
+        "model": AI["voice_model"],
+        "store": False,
+        "input": [{"type": "user_input", "content": [{
+            "type": "text", "text": str(data["text"])[:1000],
+            "annotations": [{"type": "speech_metadata", "style": persona["mood"]}]}]}],
+        "response_format": {"type": "audio"},
+        "generation_config": {"speech_config": [{"voice": persona["voice"]}]},
+    })
+    print(f"{AI['voice_model']}: stem na {time.time() - start:.1f} seconden")
+    sound = [part["data"] for step in result.get("steps", []) if step.get("type") == "model_output"
+             for part in step.get("content", []) if part.get("type") == "audio"]
+    if not sound:
+        raise ApiError("De AI gaf geen geluid terug.")
+    return Response(base64.b64decode(sound[-1]), mimetype="audio/wav")
+
+
+def anam(method, path, **kwargs):
+    """Stuur een verzoek naar Anam. Bij een fout gebruikt de browser het getekende gezicht."""
+    try:
+        response = requests.request(method, f"{ANAM_URL}/{path}", timeout=10,
+                                    headers={"Authorization": f"Bearer {ANAM_KEY}"}, **kwargs)
+        if response.ok:
+            return response.json()
+        print("Fout van Anam:", response.status_code, response.text[:300])
+    except requests.RequestException as error:
+        print("Geen verbinding met Anam:", type(error).__name__)
+    raise ApiError("Het gezicht van de recruiter is niet beschikbaar.")
+
+
+@app.get("/api/avatar/<key>")
+def avatar(key):
+    """Foto en bewegende video van de recruiter, voor als die niet praat."""
+    persona = PERSONAS.get(key, PERSONAS["streng"])
+    data = anam("GET", f"avatars/{persona['avatar']}")
+    return jsonify(image=data.get("imageUrl"), video=data.get("videoUrl"))
+
+
+@app.post("/api/avatar/session")
+def avatar_session():
+    """Tijdelijke toegang voor de browser, zodat onze key op de server blijft."""
+    persona = PERSONAS.get(request.get_json().get("persona"), PERSONAS["streng"])
+    data = anam("POST", "auth/session-token", json={
+        "personaConfig": {
+            "avatarId": persona["avatar"],
+            "avatarModel": "cara-4.1-express",
+            "enableAudioPassthrough": True,  # wij leveren het geluid, Anam beweegt de lippen
+            "maxSessionLengthSeconds": 120,
+        },
+        "sessionOptions": {"dataRetention": {"recording": False, "transcripts": False}},
+    })
+    return jsonify(token=data["sessionToken"])
+
+
 if __name__ == "__main__":
-    print("AI-dienst:", PROVIDER)
+    print("AI-dienst:", PROVIDER, "| menselijk gezicht:", "aan" if ANAM_KEY else "uit (geen ANAM_API_KEY)")
     app.run(port=5000)

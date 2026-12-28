@@ -39,9 +39,15 @@ GEMINI_API_KEY=jouw_key
 
 Met `PROVIDER=groq` ga je terug. Beide keys mogen tegelijk in `.env` staan.
 
+## Menselijke stem en gezicht
+
+- **Stem:** met `PROVIDER=gemini` praat elke recruiter met een eigen AI-stem. Lukt dat niet, dan neemt de stem van de browser het over.
+- **Gezicht:** maak een gratis key op https://lab.anam.ai en zet `ANAM_API_KEY=jouw_key` in `.env`. Zonder key zie je een getekend gezicht. De lippen bewegen alleen mee met de Gemini-stem.
+
 ## Goed om te weten
 
 - Je stemopname en antwoorden gaan naar de gekozen dienst (Groq of Google). De app zelf bewaart niets.
+- Met een Anam-key gaat ook de stem van de recruiter naar Anam. Je eigen camerabeeld verlaat je browser niet.
 - Bij de gratis versie van Gemini mag Google je gegevens gebruiken om zijn producten te verbeteren.
 - Zet `.env` nooit op GitHub (staat al in `.gitignore`).
 - Een opname stopt vanzelf na 2 minuten.

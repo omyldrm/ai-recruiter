@@ -1,4 +1,5 @@
-// De hele frontend-logica. PERSONAS en MAX komen uit index.html.
+// De hele frontend-logica. PERSONAS, MAX en FEATURES komen uit index.html.
+// Stem, gezicht en camera staan in call.js.
 const MAX_SECONDS = 120; // langste opname per antwoord
 const READY = "Antwoord (spatiebalk)";
 const $ = id => document.getElementById(id);
@@ -61,39 +62,21 @@ async function post(url, body) {
 }
 const conversation = () => ({ persona, job: $("job").value.trim(), history });
 
-// ---------- Stem van de recruiter ----------
-function dutchVoice() {
-  const voices = speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith("nl"));
-  const score = v => (/natural/i.test(v.name) ? 2 : 0) + (/be$/i.test(v.lang) ? 1 : 0);
-  return voices.sort((a, b) => score(b) - score(a))[0];
-}
-if (window.speechSynthesis) speechSynthesis.getVoices(); // laadt de lijst alvast
-function speak(text) {
-  return new Promise(resolve => {
-    const voice = window.speechSynthesis && dutchVoice();
-    if (!voice) return resolve();
-    const u = new SpeechSynthesisUtterance(text), p = PERSONAS[persona];
-    u.voice = voice; u.lang = voice.lang; u.rate = p.rate; u.pitch = p.pitch;
-    const finish = () => { clearTimeout(timer); $("talk").classList.remove("speaking"); resolve(); };
-    const timer = setTimeout(finish, 4000 + text.length * 110); // als de browser 'einde' vergeet
-    u.onstart = () => $("talk").classList.add("speaking");
-    u.onend = u.onerror = finish;
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
-  });
-}
-
 // ---------- Gesprek ----------
 async function recruiterTurn() {
   setBusy(true, "Denkt na...");
-  const { text, done } = await post("/api/chat", conversation());
+  const live = startAvatar(); // verbindt alvast terwijl de AI nadenkt
+  let reply;
+  try { reply = await post("/api/chat", conversation()); }
+  catch (e) { stopAvatar(live); throw e; }
+  const { text, done } = reply;
   history.push({ role: "assistant", content: text });
   const nr = history.filter(m => m.role === "assistant").length;
-  $("who").textContent = PERSONAS[persona].name + (done ? "" : `, vraag ${nr} van ${MAX}`);
+  $("who").textContent = PERSONAS[persona].name + " (AI)" + (done ? "" : `, vraag ${nr} van ${MAX}`);
   $("line").textContent = text;
   showSteps(nr);
   setBusy(true, "Luister...");
-  await speak(text);
+  await speak(text, live);
   if (done) return run(showFeedback);
   setBusy(false, READY);
   $("mic").focus();
@@ -106,11 +89,11 @@ function showSteps(count) {
     return step;
   }));
 }
-// Leest de vraag opnieuw voor met de stem van de browser, dus zonder API-verzoek.
+// Leest de vraag opnieuw voor. De stem is bewaard, dus zonder nieuw verzoek aan de AI.
 $("repeat").onclick = async () => {
   if (busy || recorder) return;
   setBusy(true, "Luister...");
-  await speak($("line").textContent);
+  await speak($("line").textContent, startAvatar());
   setBusy(false, READY);
   $("mic").focus();
 };
@@ -128,6 +111,7 @@ async function showFeedback() {
   for (const k of ["sterk", "beter", "quote"]) $(k).textContent = f[k];
   showTranscript(f);
   show("result");
+  endCall();
   speak(f.quote);
 }
 // Zet het gesprek op de pagina en maak de tekst voor de download klaar.
@@ -158,6 +142,7 @@ function answer(text) {
 $("start").onclick = () => {
   $("face").innerHTML = face(PERSONAS[persona]);
   show("talk");
+  startCall();
   run(recruiterTurn);
 };
 $("typeform").onsubmit = e => {
@@ -216,7 +201,7 @@ async function toggleMic() {
 }
 $("mic").onclick = toggleMic;
 document.addEventListener("keydown", e => {
-  if (e.code !== "Space" || e.repeat || $("talk").hidden || e.target.matches("input, #send, #retry, #repeat")) return;
+  if (e.code !== "Space" || e.repeat || $("talk").hidden || e.target.matches("input, button:not(#mic)")) return;
   e.preventDefault();
   toggleMic();
 });

@@ -19,13 +19,21 @@
   </section>
 
   <section id="talk" hidden>
-    <div class="steps" id="steps" aria-hidden="true"></div>
-    <div id="face"></div>
-    <div class="muted" id="who"></div>
+    <div class="screen">
+      <div id="face"></div>
+      <video id="idle" autoplay loop muted playsinline aria-hidden="true"></video>
+      <video id="live" autoplay playsinline aria-hidden="true"></video>
+      <div class="steps" id="steps" aria-hidden="true"></div>
+      <span class="tag" id="calltime">0:00</span>
+      <span class="tag" id="who"></span>
+      <video id="self" autoplay muted playsinline hidden aria-label="Jouw camera"></video>
+    </div>
     <p id="line" aria-live="polite"></p>
     <p class="muted" id="you"></p>
     <button class="btn" id="mic" disabled>Even wachten</button>
     <button class="btn ghost" id="repeat" disabled>Herhaal de vraag</button>
+    <button class="btn ghost" id="camera">Camera aan</button>
+    <button class="btn hangup" id="hangup">Ophangen</button>
     <form id="typeform">
       <input id="typed" aria-label="Typ je antwoord" placeholder="Of typ je antwoord" autocomplete="off">
       <button class="btn" id="send">Verstuur</button>
@@ -53,7 +61,9 @@
 // Gegevens van de server (app.py), gebruikt in script.js.
 const PERSONAS = {{ personas | tojson }};
 const MAX = {{ max_questions }};
+const FEATURES = {{ features | tojson }}; // welke extra's aan staan: stem en avatar
 </script>
 <script src="{{ url_for('static', filename='script.js') }}"></script>
+<script src="{{ url_for('static', filename='call.js') }}"></script>
 </body>
 </html>
