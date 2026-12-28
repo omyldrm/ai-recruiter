@@ -43,8 +43,18 @@ Met `PROVIDER=groq` ga je terug. Beide keys mogen tegelijk in `.env` staan.
 ## Account
 
 Een account is niet verplicht. Als je ingelogd bent, bewaart de app je gesprekken en scores. Je kan je naam en
-wachtwoord wijzigen, gesprekken wissen en je account verwijderen. Alles staat in `data/app.db` op je eigen computer.
+wachtwoord wijzigen, gesprekken wissen en je account verwijderen. Zonder extra instellingen staat alles in `data/app.db` op je eigen computer.
 Zet de map `data` nooit op GitHub (staat al in `.gitignore`).
+
+### Bewaren in Supabase
+
+1. Maak een project op https://supabase.com en bewaar het databasewachtwoord.
+2. Klik bovenaan op **Connect**, kies **Transaction pooler** en kopieer de connection string.
+3. Zet hem in `.env` met je wachtwoord ingevuld: `DATABASE_URL=postgresql://postgres.xxx:wachtwoord@....pooler.supabase.com:6543/postgres`
+4. Herstart de app. De tabellen maakt ze zelf aan.
+
+Haal `DATABASE_URL` weer weg om terug te gaan naar het lokale bestand. Accounts verhuizen niet mee.
+Een gratis project pauzeert als het ongeveer een week weinig gebruikt is. Zet het dan weer aan in Supabase.
 
 ## Menselijke stem en gezicht
 

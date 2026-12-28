@@ -124,6 +124,7 @@ async function showFeedback() {
     return [scoreRow("Antwoord " + (i + 1), a.score, 100), comment];
   }));
   $("saved").textContent = f.saved ? "Dit gesprek is bewaard in je account."
+    : f.save_failed ? "Bewaren in je account is niet gelukt. Download het gesprek als je het wil houden."
     : "Dit gesprek is niet bewaard. Log de volgende keer eerst in om je scores bij te houden.";
   for (const k of ["kans_uitleg", "sterk", "beter", "quote"]) $(k).textContent = f[k];
   showTranscript(f);

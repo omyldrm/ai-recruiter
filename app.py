@@ -165,6 +165,11 @@ def show_error(error):
     return jsonify(error=str(error)), error.code
 
 
+@app.errorhandler(database.DatabaseError)
+def show_database_error(error):
+    return (jsonify(error=str(error)) if request.path.startswith("/api/") else str(error)), 502
+
+
 def call_api(path, timeout=60, **kwargs):
     """Stuur een verzoek naar de gekozen AI-dienst en vertaal fouten naar duidelijke taal."""
     key = os.getenv(AI["key"], "")
@@ -243,13 +248,21 @@ def current_user():
     return database.get_user(session["user_id"]) if "user_id" in session else None
 
 
+def visitor():
+    """Zoals current_user, maar oefenen blijft werken als de database niet bereikbaar is."""
+    try:
+        return current_user()
+    except database.DatabaseError:
+        return None
+
+
 @app.context_processor
 def template_data():
     """Gegevens die op elke pagina beschikbaar zijn."""
     # Alleen wat de browser nodig heeft; de prompts blijven op de server.
     public = {key: {k: p[k] for k in ("name", "role", "color", "brows", "rate", "pitch")}
               for key, p in PERSONAS.items()}
-    return {"user": current_user(), "personas": public, "max_questions": MAX_QUESTIONS}
+    return {"user": visitor(), "personas": public, "max_questions": MAX_QUESTIONS}
 
 
 @app.get("/")
@@ -423,7 +436,7 @@ def transcribe():
 @app.post("/api/chat")
 def chat():
     key, job, history, cv = read_conversation()
-    persona, user = PERSONAS[key], current_user()
+    persona, user = PERSONAS[key], visitor()
     answers = sum(m["role"] == "user" for m in history)
     done = answers >= MAX_QUESTIONS
 
@@ -453,7 +466,7 @@ def chat():
 @app.post("/api/feedback")
 def feedback():
     key, job, history, _ = read_conversation()
-    persona, user = PERSONAS[key], current_user()
+    persona, user = PERSONAS[key], visitor()
     answers = sum(m["role"] == "user" for m in history)
     transcript = "\n".join(
         f"{'Kandidaat' if m['role'] == 'user' else 'Recruiter'}: {m['content']}" for m in history)
@@ -488,9 +501,14 @@ def feedback():
             raise ValueError("niet elk antwoord kreeg een score")
     except (ValueError, KeyError, TypeError, AttributeError, OverflowError):
         raise ApiError("De feedback kwam niet goed door. Probeer opnieuw.")
+    saved = False
     if user:
-        database.add_interview(user["id"], key, job, history, result)
-    return jsonify(**result, saved=bool(user))
+        try:
+            database.add_interview(user["id"], key, job, history, result)
+            saved = True
+        except database.DatabaseError:
+            pass  # de scores tonen we sowieso
+    return jsonify(**result, saved=saved, save_failed="user_id" in session and not saved)
 
 
 @app.post("/api/speak")
@@ -556,5 +574,6 @@ def avatar_session():
 
 
 if __name__ == "__main__":
-    print("AI-dienst:", PROVIDER, "| menselijk gezicht:", "aan" if ANAM_KEY else "uit (geen ANAM_API_KEY)")
+    print("AI-dienst:", PROVIDER, "| menselijk gezicht:", "aan" if ANAM_KEY else "uit (geen ANAM_API_KEY)",
+          "| opslag:", "Supabase" if database.URL else "lokaal bestand")
     app.run(port=5000)
