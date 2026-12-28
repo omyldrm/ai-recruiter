@@ -5,6 +5,7 @@ Stroom:  microfoon -> Whisper (spraak naar tekst) -> taalmodel -> stem van de br
 import base64
 import json
 import os
+import time
 
 import requests
 from dotenv import load_dotenv
@@ -25,6 +26,7 @@ PROVIDERS = {
         "key": "GEMINI_API_KEY",
         "url": os.getenv("GEMINI_URL", "https://generativelanguage.googleapis.com/v1beta"),
         "chat_model": os.getenv("GEMINI_CHAT_MODEL", "gemini-helium"),
+        "backup_model": os.getenv("GEMINI_BACKUP_MODEL", "gemini-3.5-flash-lite"),  # bij drukte
         "speech_model": os.getenv("GEMINI_SPEECH_MODEL", "gemini-transcribe-1"),
         "max_tokens": 4000,  # hoger, want bij Gemini telt het denkwerk mee
     },
@@ -109,6 +111,10 @@ class ApiError(Exception):
     """Fout met een boodschap die we aan de gebruiker mogen tonen."""
 
 
+class OverloadedError(ApiError):
+    """De AI-dienst heeft het te druk (code 503)."""
+
+
 @app.errorhandler(ApiError)
 def show_error(error):
     return jsonify(error=str(error)), 502
@@ -125,7 +131,11 @@ def call_api(path, **kwargs):
     else:
         headers = {"Authorization": f"Bearer {key}"}
     try:
-        response = requests.post(f"{AI['url']}/{path}", timeout=60, headers=headers, **kwargs)
+        for wait in (1, 0):  # te druk? wacht 1 seconde en probeer nog een keer
+            response = requests.post(f"{AI['url']}/{path}", timeout=60, headers=headers, **kwargs)
+            if response.status_code != 503:
+                break
+            time.sleep(wait)
     except requests.RequestException:
         raise ApiError("Geen verbinding met de AI-dienst. Controleer je internet.")
     # Gemini geeft bij een foute key code 400 in plaats van 401.
@@ -134,7 +144,7 @@ def call_api(path, **kwargs):
     if response.status_code == 429:
         raise ApiError("Limiet van de API bereikt. Wacht een minuut en probeer opnieuw.")
     if response.status_code == 503:
-        raise ApiError("De AI-dienst is overbelast. Wacht even en probeer opnieuw.")
+        raise OverloadedError("De AI-dienst is overbelast. Wacht even en probeer opnieuw.")
     if not response.ok:
         print(f"Fout van {PROVIDER}:", response.status_code, response.text)
         raise ApiError(f"De AI-dienst gaf fout {response.status_code}. Zie de terminal.")
@@ -148,7 +158,15 @@ def ask_model(messages, **options):
         body["reasoning_effort"] = "low"  # sneller antwoord
     # Gemini begrijpt dezelfde verzoeken als Groq, maar op een ander adres.
     path = "openai/chat/completions" if PROVIDER == "gemini" else "chat/completions"
-    answer = call_api(path, json=body)["choices"][0]["message"].get("content")
+    try:
+        result = call_api(path, json=body)
+    except OverloadedError:
+        if "backup_model" not in AI:
+            raise
+        print(f"{body['model']} is overbelast, we gebruiken {AI['backup_model']}.")
+        body["model"] = AI["backup_model"]
+        result = call_api(path, json=body)
+    answer = result["choices"][0]["message"].get("content")
     if not answer:
         raise ApiError("De AI gaf een leeg antwoord. Probeer opnieuw.")
     return answer.strip()
@@ -172,7 +190,7 @@ def index():
 
 def transcribe_groq(audio):
     result = call_api("audio/transcriptions",
-                      files={"file": (audio.filename, audio.stream, audio.mimetype)},
+                      files={"file": (audio.filename, audio.read(), audio.mimetype)},
                       data={"model": AI["speech_model"], "language": "nl", "temperature": "0"})
     return result["text"]
 
