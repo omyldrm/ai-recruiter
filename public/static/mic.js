@@ -3,6 +3,7 @@
 const MAX_SECONDS = 120;    // langste opname per antwoord
 const PAUSE_SECONDS = 2.5;  // zo lang stil = je antwoord is klaar
 const WAIT_SECONDS = 20;    // zo lang wachten we tot je begint te praten
+const LOUD = 0.05;          // luider dan dit is altijd praten, ook als je meteen begint
 let autoListen = localStorage.getItem("autoListen") !== "off";
 let micBlocked = false;
 
@@ -44,7 +45,7 @@ async function listen() {
     // van de laatste 3 seconden is dus de ruis. Praten is duidelijk luider dan dat.
     if (now - started > 500) recent.push(level); // de microfoon moet eerst op gang komen
     if (recent.length > 30) recent.shift();
-    loud = recent.length && level > Math.max(0.008, Math.min(...recent) * 3) ? loud + 1 : 0;
+    loud = recent.length && level > Math.max(0.008, Math.min(LOUD, Math.min(...recent) * 3)) ? loud + 1 : 0;
     if (loud >= 2) { spoke = true; lastSound = now; } // één tik van je toetsenbord telt niet
     $("level").firstElementChild.style.width = Math.min(100, level * 400) + "%";
 
