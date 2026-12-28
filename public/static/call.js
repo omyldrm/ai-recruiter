@@ -3,7 +3,7 @@
 //   stem:    Gemini -> stem van de browser
 //   gezicht: live avatar (Anam) -> bewegende video -> getekend gezicht
 const ANAM_SDK = "https://cdn.jsdelivr.net/npm/@anam-ai/js-sdk@4.31.0/+esm";
-const AVATAR_WAIT = 8000; // langste wachttijd in ms op de live avatar
+const AVATAR_WAIT = 12000; // langste wachttijd in ms op de live avatar
 let aiVoice = FEATURES.voice, liveAvatar = FEATURES.avatar;
 let lastVoice = {}, camera = null, callTimer = null;
 
@@ -57,13 +57,14 @@ function browserSpeak(text) {
   });
 }
 // Spreekt de tekst uit. 'live' is de avatar die ondertussen verbindt (of niets).
-async function speak(text, live) {
+// onStart wordt uitgevoerd zodra stem en beeld klaar zijn.
+async function speak(text, live, onStart = () => {}) {
   const audio = await fetchVoice(text);
-  if (!audio) { stopAvatar(live); return browserSpeak(text); }
+  if (!audio) { stopAvatar(live); onStart(); return browserSpeak(text); }
   const avatar = await live;
-  if (!avatar) return playAudio(audio);
-  try { await avatarSpeak(avatar, audio); }
-  finally { stopAvatar(live); }
+  if (!avatar) { onStart(); return playAudio(audio); }
+  try { await avatarSpeak(avatar, audio, onStart); }
+  finally { await stopAvatar(live); }
 }
 
 // ---------- Live avatar ----------
@@ -81,7 +82,9 @@ async function startAvatar() {
         client.addListener(sdk.AnamEvent.SESSION_READY, resolve);
         client.addListener(sdk.AnamEvent.CONNECTION_CLOSED, () => reject(new Error("verbinding gesloten")));
       });
-      await Promise.all([client.streamToVideoElement("live"), ready]);
+      // Pas klaar als er echt beeld is, anders praat de recruiter al voor je iets ziet.
+      const picture = new Promise(resolve => $("live").requestVideoFrameCallback(resolve));
+      await Promise.all([client.streamToVideoElement("live"), ready, picture]);
     };
     await Promise.race([connect(), sleep(AVATAR_WAIT).then(() => { throw new Error("te traag"); })]);
     return client;
@@ -95,24 +98,55 @@ async function startAvatar() {
 }
 async function stopAvatar(live) {
   const client = await live;
+  if (!client) return;
+  $("live").muted = true; // eerst stil en uit beeld, dan pas de verbinding verbreken
   $("talk").classList.remove("live");
-  await client?.stopStreaming().catch(() => {});
+  await sleep(300);
+  await client.stopStreaming().catch(() => {});
+  $("live").srcObject = null; // anders telt het oude beeld bij de volgende vraag als nieuw
 }
-// Een WAV-bestand is een kop met info (zoals de samplerate) en daarna het geluid zelf.
-function readWav(buffer) {
-  const view = new DataView(buffer);
+// Haalt het geluid uit een WAV-bestand en maakt het klaar voor de avatar.
+function prepareSound(buffer) {
+  const view = new DataView(buffer), rate = view.getUint32(24, true);
   let pos = 12;
   while (view.getUint32(pos) !== 0x64617461) pos += 8 + view.getUint32(pos + 4, true); // zoek "data"
-  return { rate: view.getUint32(24, true), sound: new Uint8Array(buffer, pos + 8) };
+  // Lees precies zoveel als het bestand zegt: wat erna komt is geen geluid en klinkt als gekraak.
+  const start = pos + 8, size = Math.min(view.getUint32(pos + 4, true), buffer.byteLength - start);
+  const voice = new Int16Array(buffer.slice(start, start + size - size % 2));
+  const fade = Math.min(voice.length, Math.round(rate * 0.04)); // zacht uitdoven tegen een tik op het einde
+  for (let i = 1; i <= fade; i++) voice[voice.length - i] *= (i - 1) / fade;
+  // Stilte ervoor (zodat het eerste woord niet wegvalt) en erna.
+  const before = Math.round(rate * 0.5), after = Math.round(rate * 0.3);
+  const sound = new Int16Array(before + voice.length + after);
+  sound.set(voice, before);
+  return { rate, seconds: voice.length / rate, sound: new Uint8Array(sound.buffer) };
 }
-async function avatarSpeak(client, audio) {
-  const { rate, sound } = readWav(audio);
+// Wacht tot er echt geluid uit de verbinding komt (of tot maxWait milliseconden voorbij zijn).
+async function waitForSound(stream, maxWait) {
+  const context = new AudioContext(), stop = Date.now() + maxWait;
+  try {
+    const meter = context.createAnalyser(), wave = new Float32Array(meter.fftSize);
+    context.createMediaStreamSource(stream).connect(meter);
+    while (Date.now() < stop) {
+      meter.getFloatTimeDomainData(wave);
+      if (wave.some(value => Math.abs(value) > 0.01)) return;
+      await sleep(30);
+    }
+  } catch { await sleep(1000); } // meten lukt niet: reken op een normale vertraging
+  finally { context.close(); }
+}
+async function avatarSpeak(client, audio, onStart) {
+  const { rate, seconds, sound } = prepareSound(audio);
   const stream = client.createAgentAudioInputStream({ encoding: "pcm_s16le", sampleRate: rate, channels: 1 });
+  $("live").muted = false;
   $("talk").classList.add("live");
   for (let i = 0; i < sound.length; i += 9600) stream.sendAudioChunk(sound.slice(i, i + 9600));
   stream.endSequence();
+  // Vanaf het eerste geluid weten we precies hoelang de stem nog duurt.
+  await waitForSound($("live").srcObject, 5000);
+  onStart();
   speaking(true);
-  await sleep(sound.length / 2 / rate * 1000 + 1500); // 2 bytes per sample, plus de vertraging
+  await sleep(seconds * 1000 + 200);
   speaking(false);
 }
 

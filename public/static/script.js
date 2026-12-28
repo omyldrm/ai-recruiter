@@ -79,11 +79,13 @@ async function recruiterTurn() {
   const { text, done } = reply;
   history.push({ role: "assistant", content: text });
   const nr = history.filter(m => m.role === "assistant").length;
-  $("who").textContent = PERSONAS[persona].name + " (AI)" + (done ? "" : `, vraag ${nr} van ${MAX}`);
-  $("line").textContent = text;
-  showSteps(nr);
-  setBusy(true, "Luister...");
-  await speak(text, live);
+  // De tekst verschijnt pas samen met de stem.
+  await speak(text, live, () => {
+    $("who").textContent = PERSONAS[persona].name + " (AI)" + (done ? "" : `, vraag ${nr} van ${MAX}`);
+    $("line").textContent = text;
+    showSteps(nr);
+    setBusy(true, "Luister...");
+  });
   if (done) return run(showFeedback);
   setBusy(false, READY);
   $("mic").focus();
@@ -130,7 +132,6 @@ async function showFeedback() {
   showTranscript(f);
   show("result");
   endCall();
-  speak(f.quote);
 }
 // Zet het gesprek op de pagina en maak de tekst voor de download klaar.
 function showTranscript(f) {
