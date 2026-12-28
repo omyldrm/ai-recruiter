@@ -1,81 +1,124 @@
 # AI-recruiter
 
-Oefen een sollicitatiegesprek met een AI-recruiter, met je stem. Kies een persoonlijkheid,
-beantwoord 5 vragen en krijg feedback. Laad je cv op en de vragen gaan over jouw ervaring.
-Achteraf krijg je een score op 100 per antwoord en een geschatte kans om aangenomen te worden.
+*[Read this in English](README.en.md)*
 
-**Hoe het werkt:** microfoon → Whisper (spraak naar tekst) → gpt-oss-120b (vragen en feedback) → stem van de browser.
-Whisper en het taalmodel draaien via de API van Groq. Je kan ook Google Gemini gebruiken (zie hieronder). De app zelf is Python (Flask) met HTML en JavaScript.
+Oefen een sollicitatiegesprek in een videogesprek met een AI-recruiter. Je antwoordt hardop op 5 vragen en krijgt een score op elk antwoord. De app zelf is in het Nederlands.
 
-## Starten (Windows, PowerShell)
+## Wat kan het?
 
-1. Maak een API-key op https://console.groq.com/keys (Groq) of https://aistudio.google.com/apikey (Gemini)
-2. Voer uit in deze map:
+- **Zes recruiters**, van de geduldige Sofie tot de strenge Mevrouw De Smet, elk met een eigen stem en gezicht.
+- **Vragen over je cv.** Laad een pdf of txt op en de recruiter vraagt door over jouw ervaring.
+- **Feedback:** een score op 100 per antwoord, een concrete tip en een geschatte kans om aangenomen te worden.
+- **Account (niet verplicht):** bekijk je vorige gesprekken en scores.
 
-```powershell
-py -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-copy .env.example .env
-notepad .env
-```
+## Hoe werkt het?
 
-3. Plak je key in `.env`, sla op en start:
+1. De browser neemt je antwoord op.
+2. Een spraakmodel zet de opname om in tekst.
+3. Een taalmodel bedenkt de volgende vraag.
+4. De recruiter spreekt die vraag uit. Na 5 antwoorden maakt het taalmodel de feedback.
 
-```powershell
-.venv\Scripts\python app.py
-```
+| Onderdeel | Techniek |
+|---|---|
+| Server | Python met Flask |
+| Pagina's | HTML, CSS en JavaScript, zonder framework |
+| AI | Google Gemini of Groq |
+| Menselijk gezicht | Anam (optioneel) |
+| Database | SQLite, of Supabase (PostgreSQL) |
 
-4. Open http://localhost:5000 in Microsoft Edge en sta de microfoon toe.
+Als een dienst uitvalt, gaat het gesprek zo veel mogelijk door: een reservemodel bij drukte op Gemini, de stem van de browser in plaats van de AI-stem, en een getekend gezicht in plaats van de avatar.
 
-Stoppen: `Ctrl+C` in de terminal.
+## Starten op Windows
 
-## Wisselen tussen Groq en Gemini
+Je hebt Python nodig en een gratis API-key van [Gemini](https://aistudio.google.com/apikey) of [Groq](https://console.groq.com/keys).
 
-Zet in `.env` de dienst die je wil gebruiken en herstart de app:
+1. Installeer alles, in de map van het project:
 
-```
-PROVIDER=gemini
-GEMINI_API_KEY=jouw_key
-```
+   ```
+   py -m venv .venv
+   .venv/Scripts/python -m pip install -r requirements.txt
+   cp .env.example .env
+   ```
 
-Met `PROVIDER=groq` ga je terug. Beide keys mogen tegelijk in `.env` staan.
+2. Open `.env`, kies je dienst en plak je key:
 
-## Account
+   ```
+   PROVIDER=gemini
+   GEMINI_API_KEY=jouw_key
+   ```
 
-Een account is niet verplicht. Als je ingelogd bent, bewaart de app je gesprekken en scores. Je kan je naam en
-wachtwoord wijzigen, gesprekken wissen en je account verwijderen. Zonder extra instellingen staat alles in `data/app.db` op je eigen computer.
-Zet de map `data` nooit op GitHub (staat al in `.gitignore`).
+3. Start de app:
 
-### Bewaren in Supabase
+   ```
+   .venv/Scripts/python app.py
+   ```
+
+4. Open http://localhost:5000 in Edge of Chrome en sta de microfoon toe. De camera mag je weigeren.
+
+Stoppen doe je met `Ctrl+C`. Herstart de app na elke wijziging in `.env`.
+
+## Instellingen in `.env`
+
+| Naam | Waarvoor | Nodig? |
+|---|---|---|
+| `PROVIDER` | `gemini` of `groq` (standaard) | Nee |
+| `GEMINI_API_KEY` | Key voor Gemini | Bij `PROVIDER=gemini` |
+| `GROQ_API_KEY` | Key voor Groq | Bij `PROVIDER=groq` |
+| `ANAM_API_KEY` | Menselijk gezicht, key van https://lab.anam.ai | Nee |
+| `DATABASE_URL` | Accounts bewaren in Supabase | Alleen op Vercel |
+| `SECRET_KEY` | Beveiligt de login-cookie | Alleen op Vercel |
+
+De AI-stemmen werken alleen met Gemini. Met Groq hoor je de stem van de browser. De lippen van de avatar bewegen alleen mee met de Gemini-stem.
+
+## Accounts in Supabase bewaren
+
+Zonder `DATABASE_URL` staan accounts in `data/app.db` op je eigen computer. Voor Supabase:
 
 1. Maak een project op https://supabase.com en bewaar het databasewachtwoord.
-2. Klik bovenaan op **Connect**, kies **Transaction pooler** en kopieer de connection string.
-3. Zet hem in `.env` met je wachtwoord ingevuld: `DATABASE_URL=postgresql://postgres.xxx:wachtwoord@....pooler.supabase.com:6543/postgres`
-4. Herstart de app. De tabellen maakt ze zelf aan.
+2. Klik op **Connect**, kies **Transaction pooler** en kopieer de connection string.
+3. Zet die in `.env` als `DATABASE_URL`, met je wachtwoord ingevuld.
+4. Herstart de app. Ze maakt de tabellen zelf aan.
 
-Haal `DATABASE_URL` weer weg om terug te gaan naar het lokale bestand. Accounts verhuizen niet mee.
-Een gratis project pauzeert als het ongeveer een week weinig gebruikt is. Zet het dan weer aan in Supabase.
+Bestaande lokale accounts verhuizen niet mee. Een gratis project pauzeert na ongeveer een week met weinig gebruik. Je zet het weer aan in Supabase.
 
 ## Online zetten met Vercel
 
-1. Zet de code op GitHub en importeer de repository op https://vercel.com/new
-2. Voeg bij Environment Variables je instellingen uit `.env` toe. `DATABASE_URL` (Supabase) en `SECRET_KEY` zijn daar verplicht.
-   Een `SECRET_KEY` maak je met `python -c "import secrets; print(secrets.token_hex(32))"`.
-3. Klik op Deploy. Na elke push naar `main` zet Vercel de nieuwe versie online.
+1. Importeer de GitHub-repository op https://vercel.com/new
+2. Voeg je instellingen toe bij **Environment Variables**, ook `DATABASE_URL` en `SECRET_KEY`. Een `SECRET_KEY` maak je zo:
 
-Wie de link heeft, gebruikt jouw API-keys en limieten.
+   ```
+   .venv/Scripts/python -c "import secrets; print(secrets.token_hex(32))"
+   ```
 
-## Menselijke stem en gezicht
+3. Klik op **Deploy**.
 
-- **Stem:** met `PROVIDER=gemini` praat elke recruiter met een eigen AI-stem. Lukt dat niet, dan neemt de stem van de browser het over.
-- **Gezicht:** maak een gratis key op https://lab.anam.ai en zet `ANAM_API_KEY=jouw_key` in `.env`. Zonder key zie je een getekend gezicht. De lippen bewegen alleen mee met de Gemini-stem.
+Let op: iedereen met de link gebruikt jouw API-keys en limieten.
 
-## Goed om te weten
+## Privacy
 
-- Je stemopname, antwoorden en cv gaan naar de gekozen dienst (Groq of Google). De app bewaart je cv en opnames niet, en gesprekken alleen als je ingelogd bent.
-- Met een Anam-key gaat ook de stem van de recruiter naar Anam. Je eigen camerabeeld verlaat je browser niet.
-- Bij de gratis versie van Gemini mag Google je gegevens gebruiken om zijn producten te verbeteren.
-- Zet `.env` nooit op GitHub (staat al in `.gitignore`).
+- Je opnames, antwoorden en cv gaan naar Gemini of Groq. Bij de gratis versie van Gemini mag Google ze gebruiken om zijn producten te verbeteren.
+- De app bewaart je cv en opnames niet. Gesprekken bewaart ze alleen als je ingelogd bent, en die kan je wissen.
+- Je camerabeeld verlaat je browser niet.
+- Met een Anam-key gaat de stem van de recruiter naar Anam.
+- Zet `.env` en `data/` nooit op GitHub. Ze staan al in `.gitignore`.
+
+## Beperkingen
+
+- De scores en de kans zijn schattingen van een AI. Ze zijn bedoeld om te oefenen, niet om echte kandidaten te beoordelen.
 - Een opname stopt vanzelf na 2 minuten.
-- De scores en de kans zijn schattingen om te oefenen, niet om echte kandidaten te beoordelen.
-- Nieuwe persoonlijkheid? Voeg een blok toe aan `PERSONAS` in `app.py`.
+- Een gescand cv werkt niet, want daar zit geen tekst in.
+- Een vergeten wachtwoord kan je niet herstellen.
+
+## Zelf aanpassen
+
+| Bestand | Inhoud |
+|---|---|
+| `app.py` | Server, recruiters en prompts |
+| `database.py` | Accounts en bewaarde gesprekken |
+| `templates/` | De pagina's |
+| `public/static/script.js` | Verloop van het gesprek, microfoon en resultaat |
+| `public/static/call.js` | Stem, avatar en camera |
+
+Een recruiter toevoegen? Zet een blok bij in `PERSONAS` in `app.py`. De rest volgt vanzelf.
+
+Gemaakt door Omer, student toegepaste informatica.
